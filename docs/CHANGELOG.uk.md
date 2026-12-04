@@ -4,6 +4,13 @@
 
 ## Невипущені Зміни
 
+### Виправлення
+
+- `POST /v3/releases` приймає також `multipart/form-data` з єдиним полем `file`,
+  яке надсилає puppet-blacksmith (`rake module:push`). Раніше таке завантаження
+  падало з 400 `decode Forge release payload`. Простір так само береться з
+  `metadata.json`; поле `space` на цьому маршруті відхиляється.
+
 ## v0.9.1
 
 ### Виправлення

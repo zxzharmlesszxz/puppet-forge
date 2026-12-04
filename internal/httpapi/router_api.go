@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -435,7 +436,32 @@ func (r *Router) publishModule(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *Router) publishV3Release(w http.ResponseWriter, req *http.Request) {
-	r.publishModuleWithReader(w, req, readV3PublishInput)
+	r.publishModuleWithReader(w, req, readV3ReleaseInput)
+}
+
+// readV3ReleaseInput accepts both upload encodings of the Puppet Forge V3
+// release endpoint: the JSON/base64 body sent by PDK and the multipart
+// "file" field sent by puppet-blacksmith (rake module:push) and curl -F.
+func readV3ReleaseInput(w http.ResponseWriter, req *http.Request, maxBytes int64) (domain.PublishModuleInput, func(), error) {
+	if !isMultipartFormRequest(req) {
+		return readV3PublishInput(w, req, maxBytes)
+	}
+	input, cleanup, err := readPublishInput(w, req, maxBytes)
+	if err != nil {
+		return domain.PublishModuleInput{}, nil, err
+	}
+	// Like the JSON payload, the V3 multipart upload takes the namespace from
+	// metadata.json only; an explicit space belongs to POST /api/v1/modules.
+	if input.Owner != "" {
+		cleanup()
+		return domain.PublishModuleInput{}, nil, errors.New(`invalid field "space": POST /v3/releases takes the namespace from metadata.json`)
+	}
+	return input, cleanup, nil
+}
+
+func isMultipartFormRequest(req *http.Request) bool {
+	mediaType, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
+	return err == nil && mediaType == "multipart/form-data"
 }
 
 type publishInputReader func(http.ResponseWriter, *http.Request, int64) (domain.PublishModuleInput, func(), error)

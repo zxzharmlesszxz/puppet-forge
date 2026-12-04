@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/zxzharmlesszxz/puppet-forge/internal/auth"
@@ -153,4 +155,82 @@ func postV3Release(t *testing.T, server *httptest.Server, token string, archive 
 		t.Fatalf("POST /v3/releases error = %v", err)
 	}
 	return resp
+}
+
+// puppet-blacksmith (rake module:push) and curl -F post the archive to
+// /v3/releases as multipart/form-data with a single "file" field.
+func TestV3ReleasePublishAcceptsMultipartUpload(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		owner      string
+		fields     url.Values
+		withFile   bool
+		wantStatus int
+	}{
+		{name: "blacksmith upload", owner: "teamname", withFile: true, wantStatus: http.StatusCreated},
+		{name: "forbidden archive namespace", owner: "otherteam", withFile: true, wantStatus: http.StatusForbidden},
+		{name: "explicit space", owner: "teamname", fields: url.Values{"space": {"teamname"}}, withFile: true, wantStatus: http.StatusBadRequest},
+		{name: "manual metadata field", owner: "teamname", fields: url.Values{"version": {"9.9.9"}}, withFile: true, wantStatus: http.StatusBadRequest},
+		{name: "missing file", owner: "teamname", wantStatus: http.StatusBadRequest},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			st := newHTTPAPITestStore(t)
+			authorizer := newAdminAuthorizer(t, auth.TeamConfig{Team: "teamname", PublishTokens: []string{"publish-token"}})
+			server := httptest.NewServer(newTestRouter(service.NewModuleService(st, testArtifactStorage{}, "modules", nil), nil, "http://example.test", authorizer, nil, "admin-token", false, defaultActiveReleaseTTL))
+			t.Cleanup(server.Close)
+
+			var body bytes.Buffer
+			writer := multipart.NewWriter(&body)
+			for key, values := range testCase.fields {
+				if err := writer.WriteField(key, values[0]); err != nil {
+					t.Fatalf("WriteField(%s) error = %v", key, err)
+				}
+			}
+			if testCase.withFile {
+				part, err := writer.CreateFormFile("file", testCase.owner+"-pdk-1.2.3.tar.gz")
+				if err != nil {
+					t.Fatalf("CreateFormFile() error = %v", err)
+				}
+				if _, err := part.Write(buildV3PublishArchive(t, testCase.owner, "pdk", "1.2.3")); err != nil {
+					t.Fatalf("Write(archive) error = %v", err)
+				}
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatalf("Close() error = %v", err)
+			}
+
+			req, err := http.NewRequest(http.MethodPost, server.URL+"/v3/releases", &body)
+			if err != nil {
+				t.Fatalf("NewRequest() error = %v", err)
+			}
+			req.Header.Set("Content-Type", writer.FormDataContentType())
+			req.Header.Set("Authorization", "Bearer publish-token")
+			resp, err := server.Client().Do(req)
+			if err != nil {
+				t.Fatalf("POST /v3/releases error = %v", err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != testCase.wantStatus {
+				respBody, _ := io.ReadAll(resp.Body)
+				t.Fatalf("POST /v3/releases status = %d, want %d: %s", resp.StatusCode, testCase.wantStatus, respBody)
+			}
+
+			_, getErr := st.GetRelease(context.Background(), testCase.owner, "pdk", "1.2.3")
+			if testCase.wantStatus == http.StatusCreated {
+				if getErr != nil {
+					t.Fatalf("GetRelease() error = %v", getErr)
+				}
+				return
+			}
+			if !errors.Is(getErr, store.ErrNotFound) {
+				t.Fatalf("rejected publish changed release store: %v", getErr)
+			}
+		})
+	}
 }

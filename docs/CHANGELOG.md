@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- `POST /v3/releases` also accepts `multipart/form-data` with a single `file`
+  field, as sent by puppet-blacksmith (`rake module:push`). Previously such
+  uploads failed with 400 `decode Forge release payload`. The space still comes
+  from `metadata.json`; a `space` field is rejected on this route.
+
 ## v0.9.1
 
 ### Fixed

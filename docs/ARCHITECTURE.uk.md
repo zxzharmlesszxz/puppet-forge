@@ -91,8 +91,9 @@ cache hit. Hydration і запис checksum перед збереженням п
 ### Публікація модуля
 
 1. Клієнт надсилає `POST /api/v1/modules` із multipart-полем `file` і
-   необов'язковим `space`, або PDK надсилає `POST /v3/releases` із Forge V3
-   JSON/base64-полем `file`.
+   необов'язковим `space`, або PDK / puppet-blacksmith надсилають
+   `POST /v3/releases` із Forge V3 JSON/base64-полем `file` чи multipart-полем
+   `file` (без `space`).
 2. `internal/httpapi` автентифікує principal до приймання завантаження.
 3. `internal/service` перевіряє єдиний canonical root модуля, безпечні regular
    entries, обмежений розпакований розмір і рівно один `metadata.json` у root,
@@ -218,8 +219,8 @@ SQL-посилання під відповідною module/cache-координ
 - `/modules/...` — HTML-сторінки модуля й витягнутих файлів;
 - `GET /v3/modules` і `GET /v3/releases` — Forge-сумісні колекції локального
   та індексованого upstream-каталогу;
-- `POST /v3/releases` — PDK-сумісна JSON/base64-публікація з авторизацією за
-  owner із metadata;
+- `POST /v3/releases` — PDK-сумісна JSON/base64- та puppet-blacksmith-сумісна
+  multipart-публікація з авторизацією за owner із metadata;
 - `GET /v3/modules/{slug}`, `GET /v3/releases/{slug}` і
   `GET|HEAD /v3/files/{filename}` — локально розв'язані Forge-сумісні details
   та артефакти;

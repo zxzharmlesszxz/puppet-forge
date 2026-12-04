@@ -691,7 +691,7 @@ When upgrading a database that still has the legacy plaintext `access_tokens.tok
 
 ## Module Publishing
 
-The service accepts Puppet module `.tar.gz` archives through `POST /api/v1/modules` as `multipart/form-data`, `POST /v3/releases` as JSON/base64, and the administrator's emergency upload form in Manage. All three paths apply the same local publication validation, including replacement uploads.
+The service accepts Puppet module `.tar.gz` archives through `POST /api/v1/modules` as `multipart/form-data`, `POST /v3/releases` as JSON/base64 or `multipart/form-data`, and the administrator's emergency upload form in Manage. All three paths apply the same local publication validation, including replacement uploads.
 
 Minimum module requirements:
 
@@ -770,6 +770,16 @@ PDK 3.4 and later always publish to `/v3/releases`. Pass the Forge base URL; the
 pdk release publish \
   --forge-token "${PUBLISH_TOKEN}" \
   --forge-upload-url "${FORGE_URL}"
+```
+
+puppet-blacksmith (`rake module:push`, used by Vox Pupuli tooling and VoxBox) posts the
+same endpoint as `multipart/form-data` with a single `file` field. The service accepts
+that form too; the space still comes from `metadata.json`, and a `space` field is rejected
+(use `POST /api/v1/modules` for an explicit space):
+
+```bash
+BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
+  bundle exec rake module:build module:push
 ```
 
 List the spaces available to a token with the `publish` role:
