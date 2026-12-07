@@ -2,7 +2,7 @@
 
 [English version](CHANGELOG.md)
 
-## Невипущені Зміни
+## v0.10.0
 
 ### Виправлення
 

@@ -2,7 +2,7 @@
 
 [Українська версія](CHANGELOG.uk.md)
 
-## Unreleased
+## v0.10.0
 
 ### Fixed
 
