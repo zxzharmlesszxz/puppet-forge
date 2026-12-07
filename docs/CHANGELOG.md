@@ -18,6 +18,12 @@
 
 ### Changed
 
+- Require independent OpenVox 8 and 9 installer compatibility gates in local
+  preflight and CI. Share authenticated cold/warm-cache fixtures, check the
+  actual installer major, and build the version 9 test image from a pinned
+  official signed package while retaining the existing version 8 image.
+  Initialize a private writable HOME before invoking Puppet under a numeric
+  non-root UID, and cover cleanup on version-check failure.
 - Update Trivy to 0.77.0 in local scans, CI, and release jobs; govulncheck to
   1.10.0; PostgreSQL to 18.7; SeaweedFS to 4.56; and Grafana to 13.3.2.
   Refresh the Go 1.27.4 builder/integration image digest. Align Playwright npm

@@ -284,31 +284,52 @@ helm repo update puppet-forge
 helm search repo puppet-forge/puppet-forge --versions
 ```
 
-## Тести Installer OpenVox 8
+## Тести Installer OpenVox 8 і 9
 
-`make release-preflight` і `make push-release` включають тест стандартного installer
-OpenVox 8. Спільний CI також запускає його в обов'язковій job **OpenVox
-Installer**: прямий push тегу не обходить цей релізний gate.
+`make test-openvox`, `make release-preflight` і `make push-release` вимагають
+обидві перевірки стандартного installer OpenVox 8 та 9. Спільний CI запускає
+окремі обов'язкові matrix jobs; помилка однієї не скасовує другу. Прямий push
+тегу не обходить ці релізні gates.
 `OPENVOX_TEST_IMAGE` типово містить образ
 `ghcr.io/openvoxproject/openvoxagent:8.31.0`, зафіксований digest у `Makefile.mk`; можна вказати інший
 [офіційний образ агента OpenVox](https://github.com/OpenVoxProject/container-openvoxagent)
-версії 8, бажано з digest. Порожнє перевизначення завершується помилкою,
-а не пропускає цей релізний gate.
+версії 8, бажано з digest.
+
+Офіційний контейнерний репозиторій агента ще не публікує образ дев'ятки.
+`make openvox9-image` збирає окремий non-root тестовий образ за
+`testdata/openvox/Dockerfile`: Debian 13 із digest, bootstrap-пакет репозиторію
+з перевіркою SHA-256 та OpenVox `9.5.0-1+debian13` з офіційного підписаного APT.
+`OPENVOX9_PACKAGE_VERSION` фіксує версію пакета; `OPENVOX9_TEST_IMAGE` типово
+вказує відповідний локальний тег. Інший образ пропускає цю збірку, але installer
+у ньому повинен бути версії 9.x. Образ використовується лише для тестів,
+не як runtime Forge. Порожні перевизначення образів завершуються помилкою,
+а не пропускають gate. Обидві перевірки звіряють фактичну major-версію контейнера.
+
+Wrapper створює приватний writable `HOME` до першого `puppet --version`, тому
+числовий non-root UID не намагається ініціалізувати `/.puppetlabs`.
+HOME та конфігурація installer видаляються при завершенні, зокрема при
+невідповідній версії; shell-регресія охоплює обидві major-версії без Docker.
+
 Тест підіймає тимчасовий авторизований Forge та upstream JSON fixture і запускає
 незмінений installer у Docker:
 
 ```bash
-make test-openvox OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
+make test-openvox
+make test-openvox8
+make test-openvox9
 ```
 
 Fixture містить валідні синтетичні архіви Common 1.0.0, apt 11.4.0 та stdlib
-10.1.0 із залежностями. Upstream-модулі початково відсутні в SQL, а їхні архіви —
+10.1.0 із залежностями та requirement `openvox`, що допускає обидві major-версії.
+Це синтетичні fixtures, а не твердження про підтримку дев'ятки справжніми
+версіями цих модулів. Upstream-модулі початково відсутні в SQL, а їхні архіви —
 в об'єктному сховищі. Fixture відхиляє анонімний V3-доступ і перевіряє індексування
 за першим запитом, завантаження архівів та встановлення з теплого кешу в нові каталоги.
 Контейнери, listener і SQL fixture прибираються після тесту. Це перевірка
 протоколу, а не вмісту справжніх upstream-модулів чи приватного Common.
 Звичайні Go-перевірки пропускають цей тест без
-`PUPPET_FORGE_TEST_OPENVOX_IMAGE`. Docker Desktop має дозволяти доступ до
+`PUPPET_FORGE_TEST_OPENVOX_IMAGE` (8) або `PUPPET_FORGE_TEST_OPENVOX9_IMAGE` (9).
+Кожна major-версія має власний чистий fixture. Docker Desktop має дозволяти доступ до
 `host.docker.internal`; тимчасовий fixture слухає випадковий порт хоста й
 вимагає випадковий токен.
 
@@ -320,6 +341,11 @@ export OPENVOX_READ_TOKEN='<read-token>'
 export OPENVOX_COMMON_MODULE='<owner-common>'
 make openvox-smoke OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
 ```
+
+Для дев'ятки спочатку збери тестовий образ, потім використовуй його тег із
+`OPENVOX_EXPECTED_MAJOR=9` у середовищі. Smoke-скрипт типово очікує major 8
+та відхиляє іншу фактичну версію installer. Для справжніх модулів перевіряється
+опублікована metadata, без розширення заявленої сумісності.
 
 `OPENVOX_FORGE_URL` у контейнері типово дорівнює
 `http://host.docker.internal:8080`; можна задати інший доступний origin Forge.

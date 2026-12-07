@@ -77,7 +77,7 @@ release-smoke: release ## Build release archives and smoke-test the native archi
 	"$$binary" --help 2>&1 | grep -F "Usage of $(PROJECT_NAME):" >/dev/null; \
 	"$$binary" --version 2>&1 | grep -F "$(VERSION)" >/dev/null
 
-release-preflight: release-version-check release-chart-version-check openvox-image-check full-check coverage-integration-docker security-go test-browser test-openvox test-race trivy-filesystem trivy-image ## Run all local checks required before pushing a release tag. Set VERSION=vX.Y.Z.
+release-preflight: release-version-check release-chart-version-check openvox-image-check openvox9-image-check full-check coverage-integration-docker security-go test-browser test-openvox test-race trivy-filesystem trivy-image ## Run all local checks required before pushing a release tag. Set VERSION=vX.Y.Z.
 
 release-version-check: ## Validate VERSION for release targets.
 	@printf '%s\n' "$(VERSION)" | grep -Eq '^v(0|1)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$$' || { \
@@ -186,12 +186,26 @@ test-race: ## Run Go tests with the race detector.
 test-browser: ## Run browser interaction regressions with Playwright.
 	PLAYWRIGHT_IMAGE="$(PLAYWRIGHT_IMAGE)" DOCKER="$(DOCKER)" GO="$(GO)" CURL="$(CURL)" bash scripts/browser-tests.sh
 
-.PHONY: test-openvox openvox-smoke openvox-image-check
+.PHONY: test-openvox test-openvox8 test-openvox9 openvox9-image openvox-smoke openvox-image-check openvox9-image-check
 openvox-image-check:
 	@test -n "$(OPENVOX_TEST_IMAGE)" || (echo "OPENVOX_TEST_IMAGE is required"; exit 1)
 
-test-openvox: openvox-image-check ## Run the standard OpenVox 8 installer against an isolated authenticated Forge fixture. Override OPENVOX_TEST_IMAGE if needed.
+openvox9-image-check:
+	@test -n "$(OPENVOX9_TEST_IMAGE)" || (echo "OPENVOX9_TEST_IMAGE is required"; exit 1)
+	@test -n "$(OPENVOX9_PACKAGE_VERSION)" || (echo "OPENVOX9_PACKAGE_VERSION is required"; exit 1)
+
+openvox9-image: openvox9-image-check ## Build the OpenVox 9 test image from official signed packages unless an external image is supplied.
+	@if [ "$(OPENVOX9_TEST_IMAGE)" = "$(OPENVOX9_LOCAL_IMAGE)" ]; then \
+		$(DOCKER) build --build-arg "OPENVOX9_PACKAGE_VERSION=$(OPENVOX9_PACKAGE_VERSION)" -t "$(OPENVOX9_TEST_IMAGE)" -f testdata/openvox/Dockerfile testdata/openvox; \
+	fi
+
+test-openvox: test-openvox8 test-openvox9 ## Run both required OpenVox 8 and 9 installer compatibility tests.
+
+test-openvox8: openvox-image-check ## Run the standard OpenVox 8 installer against an isolated authenticated Forge fixture.
 	PUPPET_FORGE_TEST_OPENVOX_IMAGE="$(OPENVOX_TEST_IMAGE)" DOCKER="$(DOCKER)" $(GO) test -buildvcs=false ./internal/httpapi -run '^TestOpenVox8Installer$$' -count=1 -timeout=6m -v
+
+test-openvox9: openvox9-image ## Run the standard OpenVox 9 installer against a separate isolated authenticated Forge fixture.
+	PUPPET_FORGE_TEST_OPENVOX9_IMAGE="$(OPENVOX9_TEST_IMAGE)" DOCKER="$(DOCKER)" $(GO) test -buildvcs=false ./internal/httpapi -run '^TestOpenVox9Installer$$' -count=1 -timeout=6m -v
 
 openvox-smoke: ## Install pinned modules through an already running private Forge. Set OPENVOX_TEST_IMAGE and OPENVOX_READ_TOKEN.
 	OPENVOX_TEST_IMAGE="$(OPENVOX_TEST_IMAGE)" DOCKER="$(DOCKER)" bash scripts/openvox-smoke.sh

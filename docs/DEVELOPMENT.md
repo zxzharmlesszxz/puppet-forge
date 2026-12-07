@@ -283,32 +283,54 @@ helm repo update puppet-forge
 helm search repo puppet-forge/puppet-forge --versions
 ```
 
-## OpenVox 8 Installer Tests
+## OpenVox 8 and 9 Installer Tests
 
-`make release-preflight` and `make push-release` include the standard OpenVox 8
-installer test. The reusable CI checks also run it in the required **OpenVox
-Installer** job, so pushing a tag directly cannot bypass this release gate.
+`make test-openvox`, `make release-preflight`, and `make push-release` require
+both the standard OpenVox 8 and OpenVox 9 installer tests. Reusable CI checks
+run them as separate required matrix jobs; failure of one does not cancel the
+other. Pushing a tag directly cannot bypass these release gates.
 `OPENVOX_TEST_IMAGE` defaults to
 `ghcr.io/openvoxproject/openvoxagent:8.31.0`, pinned by digest in `Makefile.mk`; override it with an
 [official OpenVox agent image](https://github.com/OpenVoxProject/container-openvoxagent)
-of major version 8, preferably pinned by digest. An empty override fails the test
-instead of silently skipping this release gate.
+of major version 8, preferably pinned by digest.
+
+The official agent container repository does not yet publish a version 9 image.
+`make openvox9-image` builds a separate non-root test image from
+`testdata/openvox/Dockerfile`: Debian 13 pinned by digest, a SHA-256-checked
+repository bootstrap package, and OpenVox `9.5.0-1+debian13` from the official
+signed APT repository. `OPENVOX9_PACKAGE_VERSION` pins the package;
+`OPENVOX9_TEST_IMAGE` defaults to the corresponding local image tag. Supplying
+another image skips this build, but the installer must identify itself as 9.x.
+The image is used only for tests, not as the Forge runtime. Empty image overrides
+fail rather than silently skipping the gate. Both tests verify the actual major
+version inside the container.
+
+The wrapper creates a private writable `HOME` before its first `puppet --version`
+call, so a numeric non-root UID does not attempt to initialize `/.puppetlabs`.
+That home and the installer configuration are removed on exit, including a
+version mismatch; a shell regression test covers both major versions without Docker.
+
 The test starts an ephemeral authenticated Forge and upstream JSON fixture,
 then runs the unmodified installer inside Docker:
 
 ```bash
-make test-openvox OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
+make test-openvox
+make test-openvox8
+make test-openvox9
 ```
 
 The fixture contains valid synthetic archives for Common 1.0.0, apt 11.4.0,
-and stdlib 10.1.0, including dependencies. The upstream modules are initially
+and stdlib 10.1.0, including dependencies and an `openvox` requirement covering
+both major versions. These are synthetic fixtures, not a declaration that these
+real module versions support OpenVox 9. The upstream modules are initially
 absent from SQL and their archives are absent from object storage. It rejects
 anonymous V3 access and checks first-query catalog indexing, artifact download,
 and warm-cache installation with fresh client
 directories. Containers, listeners, and SQL fixtures are removed afterward.
 This verifies protocol compatibility, not the contents of real upstream or
 private modules. Ordinary Go checks skip it unless
-`PUPPET_FORGE_TEST_OPENVOX_IMAGE` is set. Docker Desktop must allow container
+`PUPPET_FORGE_TEST_OPENVOX_IMAGE` (8) or `PUPPET_FORGE_TEST_OPENVOX9_IMAGE` (9)
+is set. Each major gets its own fresh fixture. Docker Desktop must allow container
 access to `host.docker.internal`; the temporary fixture listens on an ephemeral
 host port and requires a random token.
 
@@ -320,6 +342,11 @@ export OPENVOX_READ_TOKEN='<read-token>'
 export OPENVOX_COMMON_MODULE='<owner-common>'
 make openvox-smoke OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
 ```
+
+For version 9, first build the test image, then use its tag with
+`OPENVOX_EXPECTED_MAJOR=9` in the environment. The smoke script defaults to
+major 8 and rejects an image whose actual installer major differs. This checks
+real module metadata as published; it never broadens compatibility requirements.
 
 `OPENVOX_FORGE_URL` defaults to `http://host.docker.internal:8080` in the container.
 Override it for another reachable Forge origin. `OPENVOX_COMMON_VERSION`

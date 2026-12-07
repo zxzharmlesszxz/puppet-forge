@@ -10,16 +10,26 @@ if ! command -v puppet >/dev/null 2>&1; then
   exit 1
 fi
 
-case "$(puppet --version)" in
-  8.*) ;;
-  *) printf '%s\n' 'OpenVox 8 is required' >&2; exit 1 ;;
+major="${OPENVOX_EXPECTED_MAJOR:-8}"
+case "$major" in
+  8|9) ;;
+  *) printf '%s\n' 'Expected OpenVox major must be 8 or 9' >&2; exit 1 ;;
 esac
 
+umask 077
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
-umask 077
+export HOME="$workdir/home"
 export OPENVOX_CONFIG="$workdir/puppet.conf"
-mkdir -p "$workdir/var" "$workdir/code" "$workdir/conf"
+mkdir -p "$HOME" "$workdir/var" "$workdir/code" "$workdir/conf"
+
+version="$(puppet --version)"
+if [[ "$version" != "$major".* ]]; then
+  printf 'OpenVox %s is required, got %s\n' "$major" "$version" >&2
+  exit 1
+fi
+printf 'Testing OpenVox %s installer\n' "$version"
+
 /opt/puppetlabs/puppet/bin/ruby -rnet/http -ruri -e '
   base = URI(ENV.fetch("OPENVOX_FORGE_URL"))
   abort "Forge URL must be an HTTP(S) origin" unless %w[http https].include?(base.scheme) && base.host && !base.userinfo && !base.query && !base.fragment && [nil, "", "/"].include?(base.path)
@@ -51,4 +61,4 @@ done
 if [[ -z "${OPENVOX_COMMON_MODULE:-}" ]]; then
   printf '%s\n' 'Private Common acceptance skipped: OPENVOX_COMMON_MODULE was not supplied.'
 fi
-printf '%s\n' 'OpenVox 8 installer smoke passed; project-specific sshd checks are separate.'
+printf 'OpenVox %s installer smoke passed; project-specific sshd checks are separate.\n' "$major"

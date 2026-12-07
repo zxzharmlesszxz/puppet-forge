@@ -810,7 +810,7 @@ API повертає канонічну.
 відсутнього релізу повертає 404, наявний шлях відновлення може прочитати
 перевірену `metadata.json` з одного кешованого архіву; колекція цей fallback не використовує.
 
-Див. [тести installer](DEVELOPMENT.uk.md#тести-installer-openvox-8).
+Див. [тести installer](DEVELOPMENT.uk.md#тести-installer-openvox-8-і-9).
 Періодичні `503` досліджуються окремо за request ID та серверними логами;
 metadata, авторизація, SQL і upstream timeout не є взаємозамінними діагнозами.
 

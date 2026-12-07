@@ -913,7 +913,7 @@ remain in force. If a missing release's JSON returns 404, the existing restore
 path may read validated `metadata.json` from that one cached archive; collection
 repair does not use this fallback.
 
-See [installer tests](DEVELOPMENT.md#openvox-8-installer-tests). Investigate
+See [installer tests](DEVELOPMENT.md#openvox-8-and-9-installer-tests). Investigate
 periodic `503` separately by correlating request IDs with server logs; metadata,
 authorization, SQL, and upstream timeouts are not interchangeable diagnoses.
 

@@ -131,10 +131,14 @@ jobs:
         run: make test-browser
 
   openvox:
-    name: OpenVox Installer
+    name: OpenVox ${{ matrix.major }} Installer
     runs-on: ubuntu-24.04
     needs:
       - go-check
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [8, 9]
 
     steps:
       - name: Checkout
@@ -146,7 +150,7 @@ jobs:
           go-version: ${{ inputs.go-version }}
 
       - name: Run OpenVox Installer Test
-        run: make test-openvox
+        run: make test-openvox${{ matrix.major }}
 
   build:
     name: Build Binary
