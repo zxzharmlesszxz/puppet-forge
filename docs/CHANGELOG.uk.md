@@ -23,6 +23,10 @@
   Оновлено digest Go 1.27.4 для builder та integration runner. npm-пакети
   Playwright і контейнер узгоджено на 1.65.2, типи Node оновлено до 26.6.11.
   setup-go 7.1.0, action-gh-release 3.0.5 та cosign-installer 4.1.4 зафіксовано SHA.
+- Runtime на `scratch` замість Alpine: збережено числові non-root UID/GID,
+  статичний Go-бінарник, CA-сертифікати та writable `/tmp`. Додано вбудовану
+  команду `healthcheck` для Compose і runtime smoke для HTTP/TLS, довіри до
+  власного CA та read-only контейнерів. Kubernetes probes не змінюються.
 - Жовтий лічильник Pending-релізів у заголовках згорнутих і розгорнутих карток
   модулів для global admin та адміністраторів команди-власника. Поточна сторінка
   рахується пакетно, без завчасного завантаження версій; доступність модуля й права

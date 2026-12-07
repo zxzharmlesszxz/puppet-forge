@@ -38,6 +38,27 @@ The binary prints its build version and exits with:
 puppet-forge --version
 ```
 
+The runtime container uses `scratch`: a static Go binary, a CA certificate bundle,
+and writable `/tmp`, running as UID/GID `10001:10001`. It has no shell, package
+manager, `wget`, or `id`. With a read-only root filesystem, mount writable `/tmp`
+(the Helm chart already provides an `emptyDir`). For private certificate
+authorities, mount a PEM bundle and set `SSL_CERT_FILE`, or mount a certificate
+directory and set `SSL_CERT_DIR`; never disable TLS verification.
+
+Compose uses the built-in probe instead of an external HTTP client:
+
+```bash
+puppet-forge healthcheck
+puppet-forge healthcheck --url http://127.0.0.1:8080/readyz --timeout 2s
+```
+
+The default endpoint is `http://127.0.0.1:8080/healthz`, with a two-second timeout.
+Only HTTP 200 succeeds; redirects are not followed. The probe connects directly,
+ignoring proxy environment variables, and verifies HTTPS certificates. It does
+not load application configuration, connect to the database, or initialize metrics.
+Set `--url` explicitly when the HTTP listener uses a different port or address.
+Kubernetes continues to use its existing HTTP liveness/readiness probes.
+
 Flag names are the lowercase kebab-case form of the environment variable name:
 
 ```text

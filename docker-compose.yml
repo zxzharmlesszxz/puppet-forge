@@ -83,7 +83,7 @@ services:
       - "8080:8080"
       - "9090:9090"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/healthz"]
+      test: ["CMD", "/usr/local/bin/puppet-forge", "healthcheck"]
       interval: 5s
       timeout: 3s
       retries: 12

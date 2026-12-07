@@ -253,18 +253,8 @@ docker-build: ## Build the Docker image.
 		-t $(DOCKER_IMAGE) \
 		.
 
-docker-smoke: docker-build ## Build and smoke-test the Docker image user, version, help, and OCI metadata.
+docker-smoke: docker-build ## Check scratch runtime identity, temporary storage, TLS, healthcheck, version, and OCI metadata.
 	@set -eu; \
-	uid="$$($(DOCKER) run --rm --entrypoint id $(DOCKER_IMAGE) -u)"; \
-	if [ "$$uid" != "10001" ]; then \
-		echo "Docker image runs as UID $$uid, want 10001"; \
-		exit 1; \
-	fi; \
-	gid="$$($(DOCKER) run --rm --entrypoint id $(DOCKER_IMAGE) -g)"; \
-	if [ "$$gid" != "10001" ]; then \
-		echo "Docker image runs as GID $$gid, want 10001"; \
-		exit 1; \
-	fi; \
 	configured_user="$$($(DOCKER) image inspect --format '{{ .Config.User }}' $(DOCKER_IMAGE))"; \
 	if [ "$$configured_user" != "10001:10001" ]; then \
 		echo "Docker image declares user $$configured_user, want 10001:10001"; \
@@ -280,7 +270,13 @@ docker-smoke: docker-build ## Build and smoke-test the Docker image user, versio
 	if [ "$$label_version" != "$(VERSION)" ]; then \
 		echo "Docker image OCI version $$label_version, want $(VERSION)"; \
 		exit 1; \
-	fi
+	fi; \
+	tmp="$$(mktemp -d)"; \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	arch="$$($(DOCKER) image inspect --format '{{ .Architecture }}' $(DOCKER_IMAGE))"; \
+	CGO_ENABLED=0 GOOS=linux GOARCH="$$arch" $(GO) build -buildvcs=false -trimpath -o "$$tmp/runtime-probe" ./testdata/docker-runtime; \
+	$(DOCKER) run --rm --network none --mount "type=bind,src=$$tmp/runtime-probe,dst=/runtime-probe,readonly" --entrypoint /runtime-probe $(DOCKER_IMAGE); \
+	$(DOCKER) run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=16m --mount "type=bind,src=$$tmp/runtime-probe,dst=/runtime-probe,readonly" --entrypoint /runtime-probe $(DOCKER_IMAGE)
 
 docker-buildx: ## Build a multi-platform Docker image with buildx.
 	$(DOCKER) buildx build \

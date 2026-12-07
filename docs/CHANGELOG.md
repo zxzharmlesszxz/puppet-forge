@@ -23,6 +23,10 @@
   Refresh the Go 1.27.4 builder/integration image digest. Align Playwright npm
   packages and its container on 1.65.2, and update Node types to 26.6.11.
   Pin setup-go 7.1.0, action-gh-release 3.0.5, and cosign-installer 4.1.4 by SHA.
+- Replace the Alpine runtime with `scratch`, retaining numeric non-root UID/GID,
+  a static Go binary, CA certificates, and writable `/tmp`. Add a built-in
+  `healthcheck` command for Compose and runtime smoke coverage for HTTP/TLS,
+  custom CA trust, and read-only containers. Kubernetes probes are unchanged.
 - Show a yellow Pending-release count in collapsed and expanded management module
   card headers for global and owning-team administrators. Batch-count the current
   page without eagerly loading versions; preserve module availability and reader

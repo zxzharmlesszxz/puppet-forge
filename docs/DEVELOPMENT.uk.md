@@ -204,7 +204,18 @@ make oidc-preflight
 make helm-package
 ```
 
-`make http-smoke` перевіряє вже запущений HTTP-сервіс: `/healthz`, `/readyz`, окремий сервер метрик, публічний HTML-каталог, форму входу за токеном, політику API читання для `PUBLIC_MODULE_ACCESS` та читання і вхід за адміністративним токеном. Для нестандартних URL або токена використовуй `SMOKE_BASE_URL`, `SMOKE_METRICS_URL`, `SMOKE_PUBLIC_MODULE_ACCESS` і `SMOKE_ADMIN_TOKEN`. `make docker-smoke` збирає фінальний image і перевіряє non-root UID, вбудовану версію, довідку та OCI-мітку версії. `make compose-smoke` запускає локальний набір Compose у фоновому режимі, виконує димові перевірки HTTP та одноразовий запуск r10k, а код завершення r10k повертає до Makefile.
+`make http-smoke` перевіряє вже запущений HTTP-сервіс: `/healthz`, `/readyz`, окремий сервер метрик, публічний HTML-каталог, форму входу за токеном, політику API читання для `PUBLIC_MODULE_ACCESS` та читання і вхід за адміністративним токеном. Для нестандартних URL або токена використовуй `SMOKE_BASE_URL`, `SMOKE_METRICS_URL`, `SMOKE_PUBLIC_MODULE_ACCESS` і `SMOKE_ADMIN_TOKEN`.
+
+`make docker-smoke` збирає фінальний scratch-образ і перевіряє фактичні non-root
+UID/GID, тимчасове сховище, CA bundle, вбудовану версію, довідку та OCI-мітку версії.
+Окремий статичний probe монтується лише на час тесту: без зовнішньої мережі він
+перевіряє вбудований healthcheck на локальних HTTP/HTTPS fixtures, відхиляє
+редиректи, відповіді не-200 та недовірені сертифікати, приймає змонтований CA bundle.
+Перевірка виконується з writable `/tmp` образу та з read-only кореневою файловою
+системою і tmpfs у `/tmp`. Probe не потрапляє до образу.
+`make compose-smoke` запускає локальний набір Compose у фоновому режимі, виконує
+димові перевірки HTTP та одноразовий запуск r10k, а код завершення r10k повертає
+до Makefile.
 
 За замовчуванням Makefile використовує `go`, `gofmt` і `golangci-lint` з `PATH`. Інструменти можна перевизначати через змінні:
 

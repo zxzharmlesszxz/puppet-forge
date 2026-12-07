@@ -206,7 +206,15 @@ make helm-package
 
 `make http-smoke` checks a running HTTP instance: `/healthz`, `/readyz`, the separate metrics listener, public HTML catalog, token login form, read API policy for `PUBLIC_MODULE_ACCESS`, and admin-token read/login. Override `SMOKE_BASE_URL`, `SMOKE_METRICS_URL`, `SMOKE_PUBLIC_MODULE_ACCESS`, and `SMOKE_ADMIN_TOKEN` for non-default instances.
 
-`make docker-smoke` builds the final image and verifies its non-root UID, embedded version, help output, and OCI version label. `make compose-smoke` starts the local Compose stack in detached mode, runs HTTP smoke, runs r10k one-shot, and returns the r10k exit code.
+`make docker-smoke` builds the final scratch image and verifies its actual non-root
+UID/GID, temporary storage, CA bundle, embedded version, help output, and OCI version
+label. A separately built static probe is mounted only for the test: it runs without
+external networking, checks the built-in healthcheck against local HTTP/HTTPS
+fixtures, rejects redirects, non-200 responses, and untrusted certificates, and
+accepts a mounted CA bundle. It runs both with the image's writable `/tmp` and with
+a read-only root filesystem plus a `/tmp` tmpfs. The probe is not part of the image.
+`make compose-smoke` starts the local Compose stack in detached mode, runs HTTP
+smoke, runs r10k one-shot, and returns the r10k exit code.
 
 `make test-browser` starts the Go rendering fixture on the host and runs the browser
 suite in the pinned official Playwright Docker image. Dependencies are installed in
