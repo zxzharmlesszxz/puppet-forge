@@ -236,6 +236,10 @@ reports zero issues.
 `make helm-lint` validates unreleased chart sources with the development values
 matrix; those values are not intended for production deployment.
 
+Trivy misconfiguration scanning combines `values-gcs.yaml` with `values-dev.yaml`
+so the required artifact backend is set and Helm manifests are scanned rather
+than skipped. These are rendering inputs only; no GCS connection is made.
+
 ## GitHub Actions
 
 Workflow [`CI`](../.github/workflows/ci.yml) runs on pull requests and branch pushes. It delegates the release gates to the reusable [`Checks`](../.github/workflows/checks.yml) workflow. These gates cover formatting, static analysis, coverage, browser regressions, PostgreSQL parity, object-storage integration, packaging, security scans, and release smoke tests.

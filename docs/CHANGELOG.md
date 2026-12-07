@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- Render the Helm chart during Trivy misconfiguration scans with both the GCS
+  backend profile and development values instead of silently skipping the chart.
 - Accept puppet-blacksmith multipart `file` uploads at `POST /v3/releases`
   alongside PDK JSON/base64. Require one file without extra form fields or a
   `space` query override. Reuse authorization, CIDR restrictions, upload limits,

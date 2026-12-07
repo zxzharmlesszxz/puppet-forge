@@ -225,6 +225,10 @@ GO=go GOLANGCI_LINT=golangci-lint make check
 `make helm-lint` перевіряє нерелізний код чарту з development values matrix; ці
 values не призначені для production-розгортання.
 
+Trivy misconfiguration scan поєднує `values-gcs.yaml` із `values-dev.yaml`, щоб
+задати обов'язковий backend артефактів і перевірити Helm-маніфести, а не пропустити
+чарт. Це лише параметри рендерингу; з'єднання з GCS не виконується.
+
 `make test-browser` запускає Go fixture для рендерингу на основній машині, а браузерні
 тести виконує в зафіксованому офіційному Docker image Playwright. Залежності
 встановлюються в тимчасовій файловій системі контейнера, тому локальні Node.js, npm і

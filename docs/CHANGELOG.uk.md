@@ -6,6 +6,8 @@
 
 ### Виправлення
 
+- Trivy misconfiguration scan рендерить Helm chart із GCS-профілем та
+  development values замість пропуску чарту без обов'язкового backend.
 - `POST /v3/releases` приймає multipart-поле `file` від puppet-blacksmith поряд
   із JSON/base64 від PDK: рівно один файл без додаткових полів форми чи query
   `space`. Збережено спільні авторизацію, CIDR-обмеження, ліміти архіву,

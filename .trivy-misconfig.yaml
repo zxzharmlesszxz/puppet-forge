@@ -3,6 +3,7 @@ ignorefile: .trivyignore.yaml
 misconfiguration:
   helm:
     values:
+      - deploy/puppet-forge/values-gcs.yaml
       - deploy/puppet-forge/values-dev.yaml
 severity:
   - HIGH
