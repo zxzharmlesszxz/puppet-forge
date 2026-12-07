@@ -4,6 +4,22 @@
 
 ## Невипущені Зміни
 
+### Виправлення
+
+- Go 1.27.4 узгоджено в модулі, Docker-збірках, integration runners та CI для
+  виправлення GO-2026-6859 у HTTP/1-сервері стандартної бібліотеки.
+
+### Зміни
+
+- Trivy оновлено до 0.77.0 для локальних перевірок, CI та release jobs;
+  govulncheck до 1.10.0, PostgreSQL до 18.7, SeaweedFS до 4.56, Grafana до 13.3.2.
+  Оновлено digest Go 1.27.4 для builder та integration runner. npm-пакети
+  Playwright і контейнер узгоджено на 1.65.2, типи Node оновлено до 26.6.11.
+  setup-go 7.1.0, action-gh-release 3.0.5 та cosign-installer 4.1.4 зафіксовано SHA.
+- Оновлено групу AWS SDK, pgx, `golang.org/x/mod` і Google API з PR #37.
+  `azure/setup-helm` оновлено до 5.1.0, Grafana до 13.3.1; digest PostgreSQL 18.6
+  узгоджено в Compose, CI та integration tests.
+
 ## v0.9.1
 
 ### Виправлення

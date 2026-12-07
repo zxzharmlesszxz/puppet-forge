@@ -4,6 +4,22 @@
 
 ## Unreleased
 
+### Fixed
+
+- Require Go 1.27.4 across module metadata, Docker builds, integration runners,
+  and CI to address GO-2026-6859 in the standard-library HTTP/1 server.
+
+### Changed
+
+- Update Trivy to 0.77.0 in local scans, CI, and release jobs; govulncheck to
+  1.10.0; PostgreSQL to 18.7; SeaweedFS to 4.56; and Grafana to 13.3.2.
+  Refresh the Go 1.27.4 builder/integration image digest. Align Playwright npm
+  packages and its container on 1.65.2, and update Node types to 26.6.11.
+  Pin setup-go 7.1.0, action-gh-release 3.0.5, and cosign-installer 4.1.4 by SHA.
+- Update the AWS SDK group, pgx, `golang.org/x/mod`, and Google API dependencies
+  from PR #37. Update `azure/setup-helm` to 5.1.0, Grafana to 13.3.1, and the
+  PostgreSQL 18.6 image digest consistently in Compose, CI, and integration tests.
+
 ## v0.9.1
 
 ### Fixed
