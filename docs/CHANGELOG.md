@@ -2,7 +2,7 @@
 
 [Українська версія](CHANGELOG.uk.md)
 
-## Unreleased
+## v0.10.1
 
 ### Added
 
@@ -13,16 +13,14 @@
   Add `make test-blacksmith` using published VoxBox 10.1.4 pinned by digest and
   its standard `module:push` task, without a custom image, wrapper, or gem installation.
 
+## v0.10.0
+
 ### Fixed
 
 - Preserve the root-owned `/tmp` directory and its `1777` mode in scratch images
   by copying a prepared rootfs tree instead of an empty directory's contents.
   Require the directory type, ownership, permissions, and sticky bit in both
   normal and read-only runtime smoke checks before non-root temporary-file I/O.
-
-## v0.10.0
-
-### Fixed
 
 - Render the Helm chart during Trivy misconfiguration scans with both the GCS
   backend profile and development values instead of silently skipping the chart.
