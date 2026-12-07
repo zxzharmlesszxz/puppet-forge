@@ -6,10 +6,11 @@
 
 ### Fixed
 
-- `POST /v3/releases` also accepts `multipart/form-data` with a single `file`
-  field, as sent by puppet-blacksmith (`rake module:push`). Previously such
-  uploads failed with 400 `decode Forge release payload`. The space still comes
-  from `metadata.json`; a `space` field is rejected on this route.
+- Accept puppet-blacksmith multipart `file` uploads at `POST /v3/releases`
+  alongside PDK JSON/base64. Require one file without extra form fields or a
+  `space` query override. Reuse authorization, CIDR restrictions, upload limits,
+  README validation, Pending approval, audit, and metrics. Add regression tests
+  for those controls, temporary-file cleanup, retries, and version conflicts.
 - Require Go 1.27.4 across module metadata, Docker builds, integration runners,
   and CI to address GO-2026-6859 in the standard-library HTTP/1 server.
 

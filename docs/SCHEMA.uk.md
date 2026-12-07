@@ -169,55 +169,55 @@ Request ID та observability охоплюють також запити, від
 
 ## Інвентар HTTP-методів і дій
 
-| Метод           | Шлях                                                         | Дія                                    | Право або запобіжник                                                                   |
-| --------------- | ------------------------------------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GET`           | `/healthz`                                                   | liveness процесу                       | без dependencies                                                                       |
-| `GET`           | `/readyz`                                                    | SQL та object-storage readiness        | dependency deadline 2s                                                                 |
-| `GET`           | `/`                                                          | каталог і filter                       | завжди public information                                                              |
-| `GET`           | `/modules/{owner}/{name}`                                    | сторінка модуля                        | завжди public information                                                              |
-| `GET`           | `/modules/{owner}/{name}/versions/{version}/files/{path}`    | файл з архіву                          | read auth або public access                                                            |
-| `GET`           | `/auth/login`                                                | почати OIDC                            | OIDC enabled, shared SQL rate limit                                                    |
-| `GET`           | `/auth/callback`                                             | перевірити OIDC і створити session     | state, nonce, PKCE, shared SQL rate limit                                              |
-| `GET`           | `/auth/logout`                                               | revoke OIDC session                    | cleanup навіть stale session                                                           |
-| `GET`           | `/manage/login`                                              | login form                             | `no-store`                                                                             |
-| `POST`          | `/manage/login`                                              | token browser session                  | admin/team credential, shared SQL rate limit                                           |
-| `POST`          | `/manage/logout`                                             | revoke session                         | session-bound CSRF                                                                     |
-| `GET`           | `/manage`                                                    | overview                               | global/team management capability                                                      |
-| `GET`           | `/manage/modules`                                            | manageable catalog                     | global/team management capability                                                      |
-| `POST`          | `/manage/modules`                                            | publish archive                        | team/global admin, namespace, CSRF, upload limit, publish CIDRs                        |
-| `POST`          | `/manage/modules/{owner}/{name}/delete`                      | delete module                          | normal protection; owning-team/global force; upstream лише global admin                |
-| `POST`          | `/manage/modules/{owner}/{name}/versions/{version}/delete`   | delete release                         | normal protection; owning-team/global force; upstream лише global admin                |
-| `POST`          | `/manage/upstream`                                           | index upstream module                  | global admin, CSRF                                                                     |
-| `GET`           | `/manage/teams`                                              | teams list                             | global бачить усі; team admin/reader — свої                                            |
-| `GET`, `POST`   | `/manage/teams/new`                                          | render/create team                     | global admin, CSRF on POST                                                             |
-| `GET`           | `/manage/teams/{team}`                                       | redirect до Access або Modules         | global admin або matching team admin/reader                                            |
-| `GET`           | `/manage/teams/{team}/{access,tokens}`                       | налаштування доступу й токени          | global або matching team admin                                                         |
-| `GET`, `POST`   | `/manage/admin/access`                                       | global/team OIDC mappings              | field policy, CSRF, config lock                                                        |
-| `GET`           | `/manage/admin/spaces`                                       | огляд командних та upstream namespace  | global admin; лише читання                                                             |
-| `GET`           | `/manage/teams/{team}/modules`                               | командний каталог; аварійний upload    | matching team reader/admin або global; upload лише admin                               |
-| `GET`, `POST`   | `/manage/modules/{owner}/{name}/moderate`                    | модерація; параметр version для релізу | owning-team admin для local; upstream лише global; CSRF для POST                       |
-| `GET`           | `/manage/modules/{owner}/{name}/review`                      | перегляд і порівняння архівів          | owning-team/global admin; archive/review limits                                        |
-| `POST`          | `/manage/modules/{owner}/{name}/clear-cache`                 | від'єднати кешовані upstream-архіви    | global admin, CSRF, транзакційний аудит; не видаляє каталог                            |
-| `GET`           | `/manage/admin/{audit,legacy}`                               | глобальний аудит / legacy usage        | global admin                                                                           |
-| `GET`           | `/manage/teams/{team}/audit`                                 | командний аудит                        | owning-team/global admin                                                               |
-| `GET`           | `/manage/teams/{team}/legacy`                                | командний legacy usage                 | matching team reader/admin або global                                                  |
-| `GET`, `POST`   | `/manage/access`                                             | compatibility access route             | canonical-equivalent checks                                                            |
-| `GET`, `POST`   | `/manage/access/add`                                         | compatibility Add Team                 | global admin, CSRF on POST                                                             |
-| `POST`          | `/manage/access/token`                                       | create/rotate/revoke token             | global/matching team admin, CSRF, lock                                                 |
-| `GET`           | `/api/v1/modules`                                            | list/search                            | read capability, local rate limit                                                      |
-| `POST`          | `/api/v1/modules`                                            | publish `file`, optional `space`       | metadata-owner permission; supplied space must match                                   |
-| `GET`           | `/api/v1/manage/publish-spaces`                              | effective spaces                       | publish-capable principal                                                              |
-| `GET`, `DELETE` | `/api/v1/modules/{owner}/{name}`                             | get/delete module                      | read або delete capability                                                             |
-| `GET`, `DELETE` | `/api/v1/modules/{owner}/{name}/versions/{version}`          | get/delete release                     | read/delete; cold checksum hydration                                                   |
-| `GET`, `HEAD`   | `/api/v1/modules/{owner}/{name}/versions/{version}/download` | stream artifact                        | read, range/ETag, rate limit                                                           |
-| `GET`           | `/v3/modules`                                                | combined module catalog                | read/public; local SQL filter і pagination                                             |
-| `GET`           | `/v3/releases`                                               | combined release catalog               | read/public; local SQL filter і pagination із доповненням metadata повернутої сторінки |
+| Метод           | Шлях                                                         | Дія                                                                   | Право або запобіжник                                                                   |
+| --------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET`           | `/healthz`                                                   | liveness процесу                                                      | без dependencies                                                                       |
+| `GET`           | `/readyz`                                                    | SQL та object-storage readiness                                       | dependency deadline 2s                                                                 |
+| `GET`           | `/`                                                          | каталог і filter                                                      | завжди public information                                                              |
+| `GET`           | `/modules/{owner}/{name}`                                    | сторінка модуля                                                       | завжди public information                                                              |
+| `GET`           | `/modules/{owner}/{name}/versions/{version}/files/{path}`    | файл з архіву                                                         | read auth або public access                                                            |
+| `GET`           | `/auth/login`                                                | почати OIDC                                                           | OIDC enabled, shared SQL rate limit                                                    |
+| `GET`           | `/auth/callback`                                             | перевірити OIDC і створити session                                    | state, nonce, PKCE, shared SQL rate limit                                              |
+| `GET`           | `/auth/logout`                                               | revoke OIDC session                                                   | cleanup навіть stale session                                                           |
+| `GET`           | `/manage/login`                                              | login form                                                            | `no-store`                                                                             |
+| `POST`          | `/manage/login`                                              | token browser session                                                 | admin/team credential, shared SQL rate limit                                           |
+| `POST`          | `/manage/logout`                                             | revoke session                                                        | session-bound CSRF                                                                     |
+| `GET`           | `/manage`                                                    | overview                                                              | global/team management capability                                                      |
+| `GET`           | `/manage/modules`                                            | manageable catalog                                                    | global/team management capability                                                      |
+| `POST`          | `/manage/modules`                                            | publish archive                                                       | team/global admin, namespace, CSRF, upload limit, publish CIDRs                        |
+| `POST`          | `/manage/modules/{owner}/{name}/delete`                      | delete module                                                         | normal protection; owning-team/global force; upstream лише global admin                |
+| `POST`          | `/manage/modules/{owner}/{name}/versions/{version}/delete`   | delete release                                                        | normal protection; owning-team/global force; upstream лише global admin                |
+| `POST`          | `/manage/upstream`                                           | index upstream module                                                 | global admin, CSRF                                                                     |
+| `GET`           | `/manage/teams`                                              | teams list                                                            | global бачить усі; team admin/reader — свої                                            |
+| `GET`, `POST`   | `/manage/teams/new`                                          | render/create team                                                    | global admin, CSRF on POST                                                             |
+| `GET`           | `/manage/teams/{team}`                                       | redirect до Access або Modules                                        | global admin або matching team admin/reader                                            |
+| `GET`           | `/manage/teams/{team}/{access,tokens}`                       | налаштування доступу й токени                                         | global або matching team admin                                                         |
+| `GET`, `POST`   | `/manage/admin/access`                                       | global/team OIDC mappings                                             | field policy, CSRF, config lock                                                        |
+| `GET`           | `/manage/admin/spaces`                                       | огляд командних та upstream namespace                                 | global admin; лише читання                                                             |
+| `GET`           | `/manage/teams/{team}/modules`                               | командний каталог; аварійний upload                                   | matching team reader/admin або global; upload лише admin                               |
+| `GET`, `POST`   | `/manage/modules/{owner}/{name}/moderate`                    | модерація; параметр version для релізу                                | owning-team admin для local; upstream лише global; CSRF для POST                       |
+| `GET`           | `/manage/modules/{owner}/{name}/review`                      | перегляд і порівняння архівів                                         | owning-team/global admin; archive/review limits                                        |
+| `POST`          | `/manage/modules/{owner}/{name}/clear-cache`                 | від'єднати кешовані upstream-архіви                                   | global admin, CSRF, транзакційний аудит; не видаляє каталог                            |
+| `GET`           | `/manage/admin/{audit,legacy}`                               | глобальний аудит / legacy usage                                       | global admin                                                                           |
+| `GET`           | `/manage/teams/{team}/audit`                                 | командний аудит                                                       | owning-team/global admin                                                               |
+| `GET`           | `/manage/teams/{team}/legacy`                                | командний legacy usage                                                | matching team reader/admin або global                                                  |
+| `GET`, `POST`   | `/manage/access`                                             | compatibility access route                                            | canonical-equivalent checks                                                            |
+| `GET`, `POST`   | `/manage/access/add`                                         | compatibility Add Team                                                | global admin, CSRF on POST                                                             |
+| `POST`          | `/manage/access/token`                                       | create/rotate/revoke token                                            | global/matching team admin, CSRF, lock                                                 |
+| `GET`           | `/api/v1/modules`                                            | list/search                                                           | read capability, local rate limit                                                      |
+| `POST`          | `/api/v1/modules`                                            | publish `file`, optional `space`                                      | metadata-owner permission; supplied space must match                                   |
+| `GET`           | `/api/v1/manage/publish-spaces`                              | effective spaces                                                      | publish-capable principal                                                              |
+| `GET`, `DELETE` | `/api/v1/modules/{owner}/{name}`                             | get/delete module                                                     | read або delete capability                                                             |
+| `GET`, `DELETE` | `/api/v1/modules/{owner}/{name}/versions/{version}`          | get/delete release                                                    | read/delete; cold checksum hydration                                                   |
+| `GET`, `HEAD`   | `/api/v1/modules/{owner}/{name}/versions/{version}/download` | stream artifact                                                       | read, range/ETag, rate limit                                                           |
+| `GET`           | `/v3/modules`                                                | combined module catalog                                               | read/public; local SQL filter і pagination                                             |
+| `GET`           | `/v3/releases`                                               | combined release catalog                                              | read/public; local SQL filter і pagination із доповненням metadata повернутої сторінки |
 | `POST`          | `/v3/releases`                                               | publish PDK JSON/base64 або blacksmith multipart `file` (без `space`) | metadata-owner publish permission, shared rate limit, archive limits                   |
-| `GET`           | `/v3/modules/{slug}`                                         | Forge module metadata                  | read/public; індексує відсутній каталог; не позначає latest як used                    |
-| `GET`           | `/v3/releases/{slug}`                                        | Forge release metadata                 | read/public; complete checksums                                                        |
-| `GET`, `HEAD`   | `/v3/files/{filename}`                                       | artifact                               | read/public; shared cold cache + range                                                 |
-| `GET`, `HEAD`   | інші `/v3/*`                                                 | transparent proxy                      | read/public; bounded cache                                                             |
-| `GET`           | metrics listener `/metrics`                                  | Prometheus exposition                  | захист network layer за потреби                                                        |
+| `GET`           | `/v3/modules/{slug}`                                         | Forge module metadata                                                 | read/public; індексує відсутній каталог; не позначає latest як used                    |
+| `GET`           | `/v3/releases/{slug}`                                        | Forge release metadata                                                | read/public; complete checksums                                                        |
+| `GET`, `HEAD`   | `/v3/files/{filename}`                                       | artifact                                                              | read/public; shared cold cache + range                                                 |
+| `GET`, `HEAD`   | інші `/v3/*`                                                 | transparent proxy                                                     | read/public; bounded cache                                                             |
+| `GET`           | metrics listener `/metrics`                                  | Prometheus exposition                                                 | захист network layer за потреби                                                        |
 
 `PUBLIC_MODULE_ACCESS=true` обходить лише read auth, але не publish, delete,
 team/global administration або Manage session authorization.
@@ -247,7 +247,7 @@ sequenceDiagram
     participant S as Module service
     participant DB as Shared PostgreSQL
     participant O as Shared object storage
-    C->>H: POST multipart archive або V3 JSON/base64 file
+    C->>H: POST V1 multipart або V3 JSON/base64 чи multipart file
     H->>A: authenticate publish-capable principal
     A->>DB: current access/token
     DB-->>A: additive capabilities
@@ -271,8 +271,9 @@ sequenceDiagram
     S->>DB: release module lock
 ```
 
-Інваріанти: `file` обов'язковий; multipart-публікація може передати
-необов'язковий `space`, а V3-публікація визначає його з metadata;
+Інваріанти: `file` обов'язковий; multipart V1 може передати
+необов'язковий `space`, а V3 визначає його з metadata. Multipart V3 приймає
+рівно один файл, відхиляє додаткові поля (навіть порожнє `space`) та query `space`;
 `metadata.json` — source of truth; metadata owner має бути дозволеним для
 токена й збігатися з переданим `space`; module/version immutable; object path
 content-addressed і create-only; повтор тих самих bytes ідемпотентний.

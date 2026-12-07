@@ -774,13 +774,20 @@ pdk release publish \
 
 puppet-blacksmith (`rake module:push`, used by Vox Pupuli tooling and VoxBox) posts the
 same endpoint as `multipart/form-data` with a single `file` field. The service accepts
-that form too; the space still comes from `metadata.json`, and a `space` field is rejected
-(use `POST /api/v1/modules` for an explicit space):
+that form too; the namespace still comes from `metadata.json`. V3 multipart requires
+exactly one file and no additional form fields. Even an empty `space` field or a
+`space` query parameter is rejected (use `POST /api/v1/modules` for an explicit space):
 
 ```bash
 BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
   bundle exec rake module:build module:push
 ```
+
+Both V3 encodings use the same publish-token authorization, `PUBLISH_ALLOWED_CIDRS`,
+`MODULE_UPLOAD_MAX_BYTES`, README validation, audit, and publication metrics. New
+releases remain Pending until an administrator approves them. Retrying identical
+archive bytes is idempotent and preserves approval; different content under the
+same version returns `409 Conflict`, not an implicit replacement.
 
 List the spaces available to a token with the `publish` role:
 

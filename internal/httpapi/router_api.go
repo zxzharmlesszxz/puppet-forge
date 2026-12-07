@@ -450,11 +450,12 @@ func readV3ReleaseInput(w http.ResponseWriter, req *http.Request, maxBytes int64
 	if err != nil {
 		return domain.PublishModuleInput{}, nil, err
 	}
-	// Like the JSON payload, the V3 multipart upload takes the namespace from
-	// metadata.json only; an explicit space belongs to POST /api/v1/modules.
-	if input.Owner != "" {
+	// V3 has a file-only contract. Check field presence, not the trimmed owner:
+	// an empty space, extra file, or query override must not change that contract.
+	_, querySpace := req.URL.Query()["space"]
+	if len(req.MultipartForm.Value) != 0 || len(req.MultipartForm.File) != 1 || len(req.MultipartForm.File["file"]) != 1 || querySpace {
 		cleanup()
-		return domain.PublishModuleInput{}, nil, errors.New(`invalid field "space": POST /v3/releases takes the namespace from metadata.json`)
+		return domain.PublishModuleInput{}, nil, errors.New("v3 multipart upload requires exactly one file and no additional fields; namespace comes from metadata.json")
 	}
 	return input, cleanup, nil
 }

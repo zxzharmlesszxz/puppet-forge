@@ -115,13 +115,21 @@ pdk release publish \
 
 puppet-blacksmith (`rake module:push`, його використовують інструменти Vox Pupuli і VoxBox)
 надсилає в той самий endpoint `multipart/form-data` з єдиним полем `file`. Сервіс приймає
-і цю форму; простір так само береться з `metadata.json`, а поле `space` відхиляється
-(для явного простору використовуй `POST /api/v1/modules`):
+і цю форму; namespace так само береться з `metadata.json`. Multipart V3 вимагає
+рівно один файл без додаткових полів форми. Навіть порожнє поле `space` або
+параметр `space` у query відхиляється (для явного простору використовуй
+`POST /api/v1/modules`):
 
 ```bash
 BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
   bundle exec rake module:build module:push
 ```
+
+Обидва формати V3 використовують спільні перевірки publish-токена,
+`PUBLISH_ALLOWED_CIDRS`, `MODULE_UPLOAD_MAX_BYTES` і README, аудит та метрики
+публікації. Нові релізи залишаються Pending до погодження адміністратором.
+Повторне надсилання тих самих байтів архіву ідемпотентне й зберігає погодження;
+інший вміст під тією самою версією повертає `409 Conflict`, а не замінює реліз.
 
 Переглянути простори, доступні токену публікації:
 

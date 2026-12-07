@@ -272,7 +272,7 @@ sequenceDiagram
     participant DB as Shared PostgreSQL
     participant O as Shared object storage
 
-    C->>H: POST multipart archive or V3 JSON/base64 file
+    C->>H: POST V1 multipart or V3 JSON/base64 or multipart file
     H->>A: authenticate publish-capable principal
     A->>DB: load current access config or token
     DB-->>A: additive effective capabilities
@@ -302,9 +302,10 @@ sequenceDiagram
 
 Publish invariants:
 
-1. `file` is required. Multipart publishing may include optional `space`, while
-   V3 publishing derives it from metadata; caller-provided identity overrides
-   are rejected.
+1. `file` is required. V1 multipart publishing may include optional `space`.
+   V3 derives it from metadata; V3 multipart accepts exactly one file, rejects
+   additional form fields (including empty `space`) and a `space` query parameter.
+   Caller-provided identity overrides are rejected.
 2. `metadata.json` is the identity source of truth.
 3. The archive owner must be authorized for the token and must equal `space`
    when that field is supplied.

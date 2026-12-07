@@ -37,6 +37,7 @@ func TestPublishRoutesRequireNonBlankRootReadme(t *testing.T) {
 	}{
 		{"v1 multipart", "/api/v1/modules", false, false, http.StatusCreated},
 		{"v3 JSON", "/v3/releases", false, false, http.StatusCreated},
+		{"v3 multipart", "/v3/releases", false, false, http.StatusCreated},
 		{"manage async", "/manage/modules", true, true, http.StatusNoContent},
 		{"manage form", "/manage/modules", true, false, http.StatusFound},
 	} {
@@ -75,8 +76,15 @@ func TestPublishRoutesRequireNonBlankRootReadme(t *testing.T) {
 					t.Fatal(err)
 				}
 				var resp *http.Response
-				if route.path == "/v3/releases" {
+				if route.name == "v3 JSON" {
 					resp = postV3Release(t, server, "publish-token", archive)
+				} else if route.path == "/v3/releases" {
+					req := newV3MultipartRequest(t, server.URL+route.path, archive, nil, 1)
+					req.Header.Set("Authorization", "Bearer publish-token")
+					resp, err = client.Do(req)
+					if err != nil {
+						t.Fatal(err)
+					}
 				} else {
 					body, contentType := buildPublishMultipart(t, "teamname", "demo", "1.0.0", archive, csrf)
 					req, err := http.NewRequest(http.MethodPost, server.URL+route.path, body)
