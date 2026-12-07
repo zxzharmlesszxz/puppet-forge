@@ -2,6 +2,16 @@ apiVersion: v1
 entries:
   puppet-forge:
   - apiVersion: v2
+    appVersion: v0.10.0
+    created: "2026-12-07T15:47:58.604547314Z"
+    description: Helm chart for the Puppet Forge service
+    digest: 5fb8f42d164f071c465adbd2139cdf811d72218a8f815766ca579f748b94bda3
+    name: puppet-forge
+    type: application
+    urls:
+    - puppet-forge-0.10.0.tgz
+    version: 0.10.0
+  - apiVersion: v2
     appVersion: v0.9.1
     created: "2026-11-09T21:55:58.330436383Z"
     description: Helm chart for the Puppet Forge service
@@ -161,4 +171,4 @@ entries:
     urls:
     - puppet-forge-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-09T21:55:58.330697032Z"
+generated: "2026-12-07T15:47:58.604634836Z"
