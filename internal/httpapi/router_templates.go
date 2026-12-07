@@ -477,6 +477,7 @@ type manageModuleRow struct {
 	Module                domain.Module
 	Versions              []manageVersionRow
 	ReleaseCount          int
+	PendingReleaseCount   int
 	CanDelete             bool
 	CanClearCache         bool
 	CanForceDeleteModule  bool

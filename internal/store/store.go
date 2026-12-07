@@ -186,6 +186,8 @@ type ModuleReleaseCount struct {
 	Owner string
 	Name  string
 	Count int
+	// Pending is suppressed in ReadableCatalogContext.
+	Pending int
 }
 
 type ArtifactReleaseStore interface {

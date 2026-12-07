@@ -86,6 +86,18 @@ func main() {
 		}); err != nil {
 			log.Fatal(err)
 		}
+		if index == 1 {
+			for _, version := range []string{"2.0.0", "3.0.0"} {
+				if _, err := metadataStore.CreateRelease(ctx, domain.Release{
+					ID: "pending-" + version, ModuleID: module.ID, Owner: owner, Name: name,
+					Version: version, Source: "local", InitialState: domain.StatePending,
+					FileName:    owner + "-" + name + "-" + version + ".tar.gz",
+					ContentType: "application/gzip", SHA256: "pending-sha256", StoragePath: "modules/pending.tar.gz",
+				}); err != nil {
+					log.Fatal(err)
+				}
+			}
+		}
 	}
 
 	archive, err := testutil.BuildTarGz(map[string]string{

@@ -1961,14 +1961,16 @@ func (s *PostgresStore) CountReleasesForModules(ctx context.Context, modules []d
 		names[i] = module.Name
 	}
 	const query = `
-		select selected.owner, selected.name, count(r.id)
+		select selected.owner, selected.name, count(r.id),
+		       sum(case when not $3 and s.state = 'pending' then 1 else 0 end)
 		from unnest($1::text[], $2::text[]) as selected(owner, name)
 		left join modules m on m.owner = selected.owner and m.name = selected.name
 		left join releases r on r.module_id = m.id
+		left join resource_states s on s.owner = m.owner and s.name = m.name and s.version = r.version
 		group by selected.owner, selected.name
 		order by selected.owner, selected.name
 	`
-	rows, err := s.pool.Query(ctx, query, owners, names)
+	rows, err := s.pool.Query(ctx, query, owners, names, IsReadableCatalog(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("count releases for modules: %w", err)
 	}
@@ -1976,7 +1978,7 @@ func (s *PostgresStore) CountReleasesForModules(ctx context.Context, modules []d
 	var counts []ModuleReleaseCount
 	for rows.Next() {
 		var count ModuleReleaseCount
-		if err := rows.Scan(&count.Owner, &count.Name, &count.Count); err != nil {
+		if err := rows.Scan(&count.Owner, &count.Name, &count.Count, &count.Pending); err != nil {
 			return nil, fmt.Errorf("scan module release count: %w", err)
 		}
 		counts = append(counts, count)

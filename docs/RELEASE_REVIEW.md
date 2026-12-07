@@ -66,6 +66,15 @@ Review responses use `Cache-Control: no-store`; browser state retains only navig
 
 ## Lifecycle
 
+Global administrators and owning-team administrators see a yellow Pending-release
+counter in each module card header, including collapsed cards in global and team
+catalogs. It counts only releases currently Pending approval, not Blocked or
+Deprecated releases, and disappears when none remain. The count is refreshed on
+the next catalog/card load after approval or deletion; it is not a live push feed.
+It does not change the module's own state: an Available module can have Pending
+new versions while its approved versions remain installable. Reader views do not
+expose this administrative indicator.
+
 Existing releases without a state record remain Available. API uploads create Pending releases, excluded from ordinary catalogs and downloads until approval.
 Approval of the first release also makes its Pending module Available. Deprecated remains downloadable; Blocked does not.
 Unblocking restores the previous state, so unblocking an unapproved release returns it to Pending.

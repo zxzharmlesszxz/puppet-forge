@@ -116,6 +116,34 @@ test("shared section controller restores open module cards", async ({ page }) =>
   await expect(module).toHaveAttribute("open", "");
 });
 
+test("pending counts are visible before expanding module cards on desktop and mobile", async ({ page }) => {
+  await signIn(page);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/manage/modules", "/manage/teams/teamname/modules"]) {
+      await page.goto(path);
+      const list = page.locator("#module-list");
+      if (await list.count() && !(await list.evaluate((element) => element.open))) {
+        await list.locator(":scope > summary").click();
+      }
+      const card = page.locator("#item-teamname-module-01");
+      const summary = card.locator(":scope > summary");
+      const badge = summary.locator(".pending-release-count");
+      if (await card.evaluate((element) => element.open)) await summary.click();
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveText("2 pending");
+      await expect(badge).toHaveAttribute("aria-label", "2 releases pending approval");
+      await expect(summary.locator('.module-state[aria-label="available"]')).toBeVisible();
+      expect(await badge.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(255, 243, 204)");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await summary.click();
+      await expect(card).toHaveAttribute("data-module-card-loaded", "true");
+      await expect(badge).toHaveText("2 pending");
+      await expect(page.locator("#item-teamname-module-00 > summary .pending-release-count")).toHaveCount(0);
+    }
+  }
+});
+
 test("module actions use accessible compact icons on desktop and mobile", async ({ page }) => {
   await signIn(page);
   for (const width of [1280, 390]) {

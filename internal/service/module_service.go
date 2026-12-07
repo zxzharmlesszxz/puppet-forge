@@ -696,16 +696,22 @@ func (s *ModuleService) ListReleasesForModules(ctx context.Context, modules []do
 	return grouped, nil
 }
 
-func (s *ModuleService) CountReleasesForModules(ctx context.Context, modules []domain.Module) (map[string]int, error) {
+func (s *ModuleService) CountReleasesForModules(ctx context.Context, modules []domain.Module) (map[string]store.ModuleReleaseCount, error) {
 	batchStore, ok := s.modules.(store.ModuleReleaseBatchStore)
 	if !ok {
-		counts := make(map[string]int, len(modules))
+		counts := make(map[string]store.ModuleReleaseCount, len(modules))
 		for _, module := range modules {
 			versions, err := s.modules.ListReleases(ctx, module.Owner, module.Name)
 			if err != nil {
 				return nil, err
 			}
-			counts[module.Owner+"\x00"+module.Name] = len(versions)
+			count := store.ModuleReleaseCount{Owner: module.Owner, Name: module.Name, Count: len(versions)}
+			for _, version := range versions {
+				if !store.IsReadableCatalog(ctx) && version.Status.State == domain.StatePending {
+					count.Pending++
+				}
+			}
+			counts[module.Owner+"\x00"+module.Name] = count
 		}
 		return counts, nil
 	}
@@ -713,9 +719,9 @@ func (s *ModuleService) CountReleasesForModules(ctx context.Context, modules []d
 	if err != nil {
 		return nil, err
 	}
-	counts := make(map[string]int, len(rows))
+	counts := make(map[string]store.ModuleReleaseCount, len(rows))
 	for _, row := range rows {
-		counts[row.Owner+"\x00"+row.Name] = row.Count
+		counts[row.Owner+"\x00"+row.Name] = row
 	}
 	return counts, nil
 }

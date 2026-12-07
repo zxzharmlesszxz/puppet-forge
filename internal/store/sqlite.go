@@ -2010,13 +2010,16 @@ func (s *SQLiteStore) CountReleasesForModules(ctx context.Context, modules []dom
 		selected.WriteString("select ? as owner, ? as name")
 		args = append(args, module.Owner, module.Name)
 	}
+	args = append(args, IsReadableCatalog(ctx))
 	// #nosec G202 -- selected contains only fixed SELECT clauses and placeholders; identities remain bound parameters.
 	rows, err := s.db.QueryContext(ctx, `
 		with selected(owner, name) as (`+selected.String()+`)
-		select selected.owner, selected.name, count(r.id)
+		select selected.owner, selected.name, count(r.id),
+		       sum(case when not ? and s.state = 'pending' then 1 else 0 end)
 		from selected
 		left join modules m on m.owner = selected.owner and m.name = selected.name
 		left join releases r on r.module_id = m.id
+		left join resource_states s on s.owner = m.owner and s.name = m.name and s.version = r.version
 		group by selected.owner, selected.name
 		order by selected.owner, selected.name
 	`, args...)
@@ -2027,7 +2030,7 @@ func (s *SQLiteStore) CountReleasesForModules(ctx context.Context, modules []dom
 	var counts []ModuleReleaseCount
 	for rows.Next() {
 		var count ModuleReleaseCount
-		if err := rows.Scan(&count.Owner, &count.Name, &count.Count); err != nil {
+		if err := rows.Scan(&count.Owner, &count.Name, &count.Count, &count.Pending); err != nil {
 			return nil, fmt.Errorf("scan module release count: %w", err)
 		}
 		counts = append(counts, count)

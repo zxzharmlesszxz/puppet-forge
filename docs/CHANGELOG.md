@@ -21,6 +21,10 @@
   Refresh the Go 1.27.4 builder/integration image digest. Align Playwright npm
   packages and its container on 1.65.2, and update Node types to 26.6.11.
   Pin setup-go 7.1.0, action-gh-release 3.0.5, and cosign-installer 4.1.4 by SHA.
+- Show a yellow Pending-release count in collapsed and expanded management module
+  card headers for global and owning-team administrators. Batch-count the current
+  page without eagerly loading versions; preserve module availability and reader
+  visibility rules. Add SQLite/PostgreSQL parity, template, and browser coverage.
 - Use the verified OIDC `preferred_username` claim as the audit actor, retaining
   the name/email/subject fallback. Preserve name, email, email verification, and
   stable subject in audit details. Persist usernames in SQL sessions with schema
