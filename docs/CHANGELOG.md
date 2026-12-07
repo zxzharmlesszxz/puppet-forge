@@ -6,6 +6,10 @@
 
 ### Fixed
 
+- `POST /v3/releases` also accepts `multipart/form-data` with a single `file`
+  field, as sent by puppet-blacksmith (`rake module:push`). Previously such
+  uploads failed with 400 `decode Forge release payload`. The space still comes
+  from `metadata.json`; a `space` field is rejected on this route.
 - Require Go 1.27.4 across module metadata, Docker builds, integration runners,
   and CI to address GO-2026-6859 in the standard-library HTTP/1 server.
 

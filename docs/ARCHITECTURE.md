@@ -93,7 +93,7 @@ The service separates:
 
 ### Module Publishing Flow
 
-1. Client either sends `POST /api/v1/modules` with a multipart `file` and optional `space`, or PDK sends `POST /v3/releases` with the Forge V3 JSON/base64 `file` payload.
+1. Client either sends `POST /api/v1/modules` with a multipart `file` and optional `space`, or PDK / puppet-blacksmith send `POST /v3/releases` with the Forge V3 JSON/base64 `file` payload or a multipart `file` (no `space`).
 2. `internal/httpapi` authenticates the principal before accepting the upload.
 3. `internal/service` validates one canonical module root, safe regular archive entries, bounded expanded size, and exactly one root-level `metadata.json`, then reads owner, name, version, description, README, and metadata from the archive.
 4. Before any storage or database write, `internal/httpapi` verifies publish permission for the metadata owner. When `space` is supplied, the service also requires it to match the archive namespace.
@@ -182,7 +182,7 @@ Important route groups:
 - `GET /v3/modules` and `GET /v3/releases`
   Forge-compatible local and indexed-upstream catalog collections
 - `POST /v3/releases`
-  PDK-compatible JSON/base64 publication using metadata-derived authorization
+  PDK-compatible JSON/base64 and puppet-blacksmith multipart publication using metadata-derived authorization
 - `GET /v3/modules/{slug}`, `GET /v3/releases/{slug}`, and `GET|HEAD /v3/files/{filename}`
   locally resolved Forge-compatible details and artifact delivery
 - other `/v3/*`

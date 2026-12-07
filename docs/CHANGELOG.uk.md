@@ -6,6 +6,10 @@
 
 ### Виправлення
 
+- `POST /v3/releases` приймає також `multipart/form-data` з єдиним полем `file`,
+  яке надсилає puppet-blacksmith (`rake module:push`). Раніше таке завантаження
+  падало з 400 `decode Forge release payload`. Простір так само береться з
+  `metadata.json`; поле `space` на цьому маршруті відхиляється.
 - Go 1.27.4 узгоджено в модулі, Docker-збірках, integration runners та CI для
   виправлення GO-2026-6859 у HTTP/1-сервері стандартної бібліотеки.
 

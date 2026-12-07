@@ -32,7 +32,7 @@ SQL відхилила його. Помилки конфігурації та с
 
 ## Як опублікувати свій модуль
 
-Сервіс приймає `tar.gz` архів Puppet-модуля через `POST /api/v1/modules` як `multipart/form-data`, `POST /v3/releases` як JSON/base64 та аварійну форму завантаження адміністратора в Manage. Усі три шляхи застосовують спільну валідацію локальної публікації, зокрема під час заміни релізу.
+Сервіс приймає `tar.gz` архів Puppet-модуля через `POST /api/v1/modules` як `multipart/form-data`, `POST /v3/releases` як JSON/base64 або `multipart/form-data` та аварійну форму завантаження адміністратора в Manage. Усі три шляхи застосовують спільну валідацію локальної публікації, зокрема під час заміни релізу.
 
 Мінімальні вимоги до модуля:
 
@@ -111,6 +111,16 @@ PDK 3.4 і новіші версії завжди публікують у `/v3/r
 pdk release publish \
   --forge-token "${PUBLISH_TOKEN}" \
   --forge-upload-url "${FORGE_URL}"
+```
+
+puppet-blacksmith (`rake module:push`, його використовують інструменти Vox Pupuli і VoxBox)
+надсилає в той самий endpoint `multipart/form-data` з єдиним полем `file`. Сервіс приймає
+і цю форму; простір так само береться з `metadata.json`, а поле `space` відхиляється
+(для явного простору використовуй `POST /api/v1/modules`):
+
+```bash
+BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
+  bundle exec rake module:build module:push
 ```
 
 Переглянути простори, доступні токену публікації:

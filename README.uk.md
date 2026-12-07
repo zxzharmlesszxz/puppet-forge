@@ -21,7 +21,7 @@
 Поточна реалізація покриває:
 
 - `POST /api/v1/modules` для завантаження нової версії модуля;
-- `POST /v3/releases` для JSON/base64 завантаження за контрактом Puppet Forge V3, який використовує PDK 3.4 і новіші версії;
+- `POST /v3/releases` для JSON/base64 завантаження за контрактом Puppet Forge V3, який використовує PDK 3.4 і новіші версії, та multipart-поля `file`, яке надсилає puppet-blacksmith (`rake module:push`);
 - `GET /v3/modules` і `GET /v3/releases` для об'єднаного каталогу локальних та індексованих upstream-модулів із Forge-сумісними фільтрами й пагінацією;
 - `GET /api/v1/manage/publish-spaces` для списку просторів, доступних автентифікованому суб'єкту публікації;
 - `GET /api/v1/modules?limit=20&offset=0` для списку модулів; відповідь містить `items`, `limit`, `offset` і `total`;
@@ -60,7 +60,7 @@
 
 Потік публікації:
 
-1. CI надсилає архів tar.gz через multipart `POST /api/v1/modules` із необов'язковим `space` або через JSON/base64 `POST /v3/releases`, який використовує PDK.
+1. CI надсилає архів tar.gz через multipart `POST /api/v1/modules` із необов'язковим `space` або через `POST /v3/releases` (JSON/base64 від PDK чи multipart `file` від puppet-blacksmith).
 2. Сервіс автентифікує суб'єкта та читає ідентичність і метадані з архіву.
 3. Сервіс перевіряє право суб'єкта публікувати для owner із metadata. Явний `space` має збігатися з цим owner.
 4. MD5, SHA-256 і розмір обчислюються один раз. Архів створюється без перезапису за шляхом `modules/<owner>/<name>/<version>/<sha256>.tar.gz`.
