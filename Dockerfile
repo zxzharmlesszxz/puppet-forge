@@ -16,7 +16,7 @@ RUN make build CGO_ENABLED=0 \
     GOARCH=${TARGETARCH} \
     ${LDFLAGS:+LDFLAGS="${LDFLAGS}"}
 
-RUN mkdir -m 1777 /runtime-tmp
+RUN install -d -m 1777 /runtime-root/tmp
 
 FROM scratch
 
@@ -29,7 +29,7 @@ LABEL org.opencontainers.image.title="puppet-forge" \
       org.opencontainers.image.revision="${VCS_REF}"
 
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build --chmod=1777 /runtime-tmp/ /tmp/
+COPY --from=build /runtime-root/ /
 COPY --from=build /src/dist/puppet-forge /usr/local/bin/puppet-forge
 
 EXPOSE 8080 9090

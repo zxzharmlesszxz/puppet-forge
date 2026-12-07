@@ -2,6 +2,15 @@
 
 [Українська версія](CHANGELOG.uk.md)
 
+## Unreleased
+
+### Fixed
+
+- Preserve the root-owned `/tmp` directory and its `1777` mode in scratch images
+  by copying a prepared rootfs tree instead of an empty directory's contents.
+  Require the directory type, ownership, permissions, and sticky bit in both
+  normal and read-only runtime smoke checks before non-root temporary-file I/O.
+
 ## v0.10.0
 
 ### Fixed

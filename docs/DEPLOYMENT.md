@@ -40,7 +40,10 @@ puppet-forge --version
 
 The runtime container uses `scratch`: a static Go binary, a CA certificate bundle,
 and writable `/tmp`, running as UID/GID `10001:10001`. It has no shell, package
-manager, `wget`, or `id`. With a read-only root filesystem, mount writable `/tmp`
+manager, `wget`, or `id`. The image copies `/tmp` as a child of a prepared rootfs
+tree, preserving owner `0:0` and mode `1777` (including the sticky bit), rather
+than relying on destination permissions when copying an empty directory.
+With a read-only root filesystem, mount writable `/tmp`
 (the Helm chart already provides an `emptyDir`). For private certificate
 authorities, mount a PEM bundle and set `SSL_CERT_FILE`, or mount a certificate
 directory and set `SSL_CERT_DIR`; never disable TLS verification.

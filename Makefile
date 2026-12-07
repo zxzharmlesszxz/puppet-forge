@@ -290,7 +290,7 @@ docker-smoke: docker-build ## Check scratch runtime identity, temporary storage,
 	arch="$$($(DOCKER) image inspect --format '{{ .Architecture }}' $(DOCKER_IMAGE))"; \
 	CGO_ENABLED=0 GOOS=linux GOARCH="$$arch" $(GO) build -buildvcs=false -trimpath -o "$$tmp/runtime-probe" ./testdata/docker-runtime; \
 	$(DOCKER) run --rm --network none --mount "type=bind,src=$$tmp/runtime-probe,dst=/runtime-probe,readonly" --entrypoint /runtime-probe $(DOCKER_IMAGE); \
-	$(DOCKER) run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=16m --mount "type=bind,src=$$tmp/runtime-probe,dst=/runtime-probe,readonly" --entrypoint /runtime-probe $(DOCKER_IMAGE)
+	$(DOCKER) run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=16m,mode=1777 --mount "type=bind,src=$$tmp/runtime-probe,dst=/runtime-probe,readonly" --entrypoint /runtime-probe $(DOCKER_IMAGE)
 
 docker-buildx: ## Build a multi-platform Docker image with buildx.
 	$(DOCKER) buildx build \

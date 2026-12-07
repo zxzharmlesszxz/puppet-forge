@@ -208,7 +208,10 @@ make helm-package
 
 `make docker-smoke` builds the final scratch image and verifies its actual non-root
 UID/GID, temporary storage, CA bundle, embedded version, help output, and OCI version
-label. A separately built static probe is mounted only for the test: it runs without
+label. Before creating temporary files, it requires `/tmp` to be a real directory
+(not a symlink), owned by `0:0`, with mode `1777` including the sticky bit.
+It then creates and writes files there as UID/GID `10001:10001`.
+A separately built static probe is mounted only for the test: it runs without
 external networking, checks the built-in healthcheck against local HTTP/HTTPS
 fixtures, rejects redirects, non-200 responses, and untrusted certificates, and
 accepts a mounted CA bundle. It runs both with the image's writable `/tmp` and with

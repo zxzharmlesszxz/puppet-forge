@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 )
 
 func main() {
@@ -29,6 +30,21 @@ func checkRuntime() error {
 			return fmt.Errorf("unexpected runtime file %s: %v", name, err)
 		}
 	}
+	tmp, err := os.Lstat("/tmp")
+	if err != nil {
+		return fmt.Errorf("inspect /tmp: %w", err)
+	}
+	wantMode := os.ModeDir | os.ModeSticky | 0o777
+	if tmp.Mode() != wantMode {
+		return fmt.Errorf("/tmp mode is %s, want %s (1777)", tmp.Mode(), wantMode)
+	}
+	owner, ok := tmp.Sys().(*syscall.Stat_t)
+	if !ok || owner == nil {
+		return errors.New("cannot inspect /tmp ownership")
+	}
+	if owner.Uid != 0 || owner.Gid != 0 {
+		return fmt.Errorf("/tmp owner is %d:%d, want 0:0", owner.Uid, owner.Gid)
+	}
 	roots, err := x509.SystemCertPool()
 	if err != nil {
 		return fmt.Errorf("load system CA bundle: %w", err)
@@ -36,7 +52,7 @@ func checkRuntime() error {
 	if roots.Equal(x509.NewCertPool()) {
 		return errors.New("system CA bundle is empty")
 	}
-	dir, err := os.MkdirTemp("", "forge-runtime-*")
+	dir, err := os.MkdirTemp("/tmp", "forge-runtime-*")
 	if err != nil {
 		return fmt.Errorf("create temporary directory: %w", err)
 	}
