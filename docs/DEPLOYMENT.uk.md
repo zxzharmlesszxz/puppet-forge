@@ -125,6 +125,10 @@ BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
   bundle exec rake module:build module:push
 ```
 
+Справжню збірку Blacksmith у VoxBox, погодження Pending та авторизоване завантаження
+перевіряє обов'язковий [клієнтський gate](DEVELOPMENT.uk.md#тест-публікації-та-погодження-blacksmith)
+у CI та release-preflight (`make test-blacksmith`).
+
 Обидва формати V3 використовують спільні перевірки publish-токена,
 `PUBLISH_ALLOWED_CIDRS`, `MODULE_UPLOAD_MAX_BYTES` і README, аудит та метрики
 публікації. Нові релізи залишаються Pending до погодження адміністратором.

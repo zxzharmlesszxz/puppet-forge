@@ -8,6 +8,7 @@ OPENVOX_TEST_IMAGE ?= ghcr.io/openvoxproject/openvoxagent:8.31.0@sha256:f0120b98
 OPENVOX9_PACKAGE_VERSION ?= 9.5.0-1+debian13
 OPENVOX9_LOCAL_IMAGE = puppet-forge-openvox9:$(subst +,-,$(OPENVOX9_PACKAGE_VERSION))
 OPENVOX9_TEST_IMAGE ?= $(OPENVOX9_LOCAL_IMAGE)
+VOXBOX_TEST_IMAGE ?= voxpupuli/voxbox:10.1.4-openvox8.34.0@sha256:b6b30bfde36405e11b8ee8da5efa469bf1aad0708e00af554f817e05fa404a9a
 DOCKER_COMPOSE ?= $(DOCKER) compose
 HELM ?= helm
 PROMTOOL_IMAGE ?= prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06

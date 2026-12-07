@@ -815,6 +815,10 @@ BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
   bundle exec rake module:build module:push
 ```
 
+The real Blacksmith build in VoxBox, Pending approval, and authenticated download path is
+covered by a required [client compatibility gate](DEVELOPMENT.md#blacksmith-publication-and-approval-test)
+in CI and release-preflight (`make test-blacksmith`).
+
 Both V3 encodings use the same publish-token authorization, `PUBLISH_ALLOWED_CIDRS`,
 `MODULE_UPLOAD_MAX_BYTES`, README validation, audit, and publication metrics. New
 releases remain Pending until an administrator approves them. Retrying identical

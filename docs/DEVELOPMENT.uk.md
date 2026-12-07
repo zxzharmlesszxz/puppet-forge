@@ -287,6 +287,51 @@ helm repo update puppet-forge
 helm search repo puppet-forge/puppet-forge --versions
 ```
 
+## Тест Публікації Та Погодження Blacksmith
+
+`make test-blacksmith` запускає справжній клієнт `puppet-blacksmith` проти
+ізольованого авторизованого Forge з чистою SQLite та сховищем архівів у пам'яті.
+Перевірка обов'язкова для `release-preflight`, `push-release` та спільного CI,
+який використовують CI і Release; job не є опційною та не дозволяє помилки.
+
+Тест використовує опублікований [образ VoxBox](https://github.com/voxpupuli/container-voxbox)
+`voxpupuli/voxbox:10.1.4-openvox8.34.0`, зафіксований multi-platform SHA-256 digest
+у `Makefile.mk` (Linux amd64 та arm64). Штатний entrypoint —
+`bundle exec rake -f /opt/voxbox/Rakefile`; йому передається лише задача
+`module:push`. Вбудовані Blacksmith і modulebuilder збирають архів і надсилають
+multipart `POST /v3/releases`. Тест читає створений локальний архів у `pkg` та
+звіряє його SHA-256 із записом релізу й завантаженими байтами.
+Немає власного Ruby-образу, wrapper, збірки образу, встановлення gem-пакетів,
+підміни uploader, заміни на curl, зовнішнього Forge чи корпоративного Git.
+`release` та `module:release` не запускаються; Git-теги й коміти не пушаться.
+
+Fixture перевіряє Pending для нового модуля й релізу, збереження клієнтського
+SHA-256, заборону завантаження Pending читачем і недоступність модерації для
+publish-only токена. Адміністратор входить у Manage та надсилає погодження з
+CSRF-захистом і переглянутим SHA-256. Read-токен іншої команди завантажує архів;
+перевіряються SHA-256, metadata, README, Puppet-код та успішні записи аудиту
+публікації й модерації. Анонімне завантаження заборонене й після погодження.
+
+`VOXBOX_TEST_IMAGE` задає опублікований образ VoxBox із вбудованими версіями gem;
+перевизначення обов'язково має містити явний `@sha256:` digest. Порожній або
+незафіксований образ завершується помилкою, а не пропускає gate. Звичайний Go-прогін
+пропускає Docker-сценарій без `PUPPET_FORGE_TEST_BLACKSMITH_IMAGE`; `make test-blacksmith`
+завжди задає цю змінну. Docker Desktop має підтримувати `host.docker.internal`;
+fixture слухає випадковий порт хоста й вимагає випадкові токени. Контейнер клієнта
+отримує лише publish-токен: через ім'я змінної середовища, не її значення в CLI.
+Контейнер працює з UID/GID користувача, read-only кореневою файловою системою,
+тимчасовим `/tmp` і приватним writable fixture модуля у `/repo`. Окремий `HOME`
+та створений `pkg` залишаються у fixture. Контейнери, listeners, тимчасові файли
+та SQL fixtures прибираються після тесту.
+
+```bash
+make test-blacksmith
+```
+
+Це gate сумісності клієнта, а не нова операція сервісу: чинна телеметрія
+публікації, модерації, аудиту й завантаження не змінюється. Нові метрики,
+алерти, панелі борди чи параметри деплою не потрібні.
+
 ## Тести Installer OpenVox 8 і 9
 
 `make test-openvox`, `make release-preflight` і `make push-release` вимагають

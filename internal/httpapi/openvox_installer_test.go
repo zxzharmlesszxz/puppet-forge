@@ -86,7 +86,8 @@ func TestReleasePreflightIncludesOpenVox(t *testing.T) {
 		t.Fatal(err)
 	}
 	required := map[string][]string{
-		"release-preflight": {"test-openvox", "openvox-image-check", "openvox9-image-check"},
+		"release-preflight": {"test-openvox", "openvox-image-check", "openvox9-image-check", "test-blacksmith", "blacksmith-image-check"},
+		"test-blacksmith":   {"blacksmith-image-check"},
 		"test-openvox":      {"test-openvox8", "test-openvox9"},
 		"test-openvox8":     {"openvox-image-check"},
 		"test-openvox9":     {"openvox9-image"},
@@ -109,19 +110,27 @@ func TestReleasePreflightIncludesOpenVox(t *testing.T) {
 		delete(required, target)
 	}
 	if len(required) != 0 {
-		t.Fatalf("OpenVox targets are missing: %v", required)
+		t.Fatalf("client compatibility targets are missing: %v", required)
 	}
 }
 
 func TestCIIncludesOpenVox(t *testing.T) {
 	t.Parallel()
+	job := requiredClientCIJob(t, "openvox")
+	if !strings.Contains(job, "run: make test-openvox${{ matrix.major }}") || !strings.Contains(job, "major: [8, 9]") || !strings.Contains(job, "fail-fast: false") {
+		t.Fatal("OpenVox CI job must require both real installer versions")
+	}
+}
+
+func requiredClientCIJob(t *testing.T, name string) string {
+	t.Helper()
 	source, err := os.ReadFile("../../.github/workflows/checks.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, job, ok := strings.Cut(string(source), "\n  openvox:\n")
+	_, job, ok := strings.Cut(string(source), "\n  "+name+":\n")
 	if !ok {
-		t.Fatal("reusable CI checks must include an OpenVox job")
+		t.Fatalf("reusable CI checks must include a %s job", name)
 	}
 	var lines []string
 	for line := range strings.SplitSeq(job, "\n") {
@@ -131,9 +140,10 @@ func TestCIIncludesOpenVox(t *testing.T) {
 		lines = append(lines, line)
 	}
 	job = strings.Join(lines, "\n")
-	if !strings.Contains(job, "run: make test-openvox${{ matrix.major }}") || !strings.Contains(job, "major: [8, 9]") || !strings.Contains(job, "fail-fast: false") || strings.Contains(job, "continue-on-error:") || strings.Contains(job, "    if:") {
-		t.Fatal("OpenVox CI job must unconditionally require both real installer versions")
+	if strings.Contains(job, "continue-on-error:") || strings.Contains(job, "    if:") {
+		t.Fatalf("%s CI job must be unconditional and required", name)
 	}
+	return job
 }
 
 func TestOpenVox8Installer(t *testing.T) {

@@ -286,6 +286,53 @@ helm repo update puppet-forge
 helm search repo puppet-forge/puppet-forge --versions
 ```
 
+## Blacksmith Publication and Approval Test
+
+`make test-blacksmith` runs the real `puppet-blacksmith` client against an
+isolated authenticated Forge with a fresh SQLite database and in-memory artifact
+storage. It is required by `release-preflight`, `push-release`, and the reusable
+CI checks used by both CI and Release; it is not an optional or allowed-to-fail job.
+
+The test uses the published [VoxBox image](https://github.com/voxpupuli/container-voxbox)
+`voxpupuli/voxbox:10.1.4-openvox8.34.0`, pinned by its multi-platform SHA-256 digest
+in `Makefile.mk` (Linux amd64 and arm64). Its standard entrypoint is
+`bundle exec rake -f /opt/voxbox/Rakefile`; the only task passed to it is
+`module:push`. VoxBox's bundled Blacksmith and modulebuilder build the archive
+and send multipart `POST /v3/releases`. The test reads the resulting local
+`pkg` archive and compares its SHA-256 with the stored release and downloaded bytes.
+There is no custom Ruby image, wrapper, image build, gem installation, mock
+uploader, curl replacement, external Forge, or corporate Git dependency.
+Neither `release` nor `module:release` is run; no Git tags or commits are pushed.
+
+The fixture verifies that publication creates a Pending module and release,
+the client archive SHA-256 is preserved, a reader cannot download Pending content,
+and a publish-only token cannot access moderation. An administrator signs in to
+Manage and submits approval with CSRF protection and the reviewed SHA-256. A
+separate team's read token then downloads the archive; the test checks its
+SHA-256, metadata, README, Puppet source, and successful publication/moderation
+audit events. Anonymous downloads remain rejected after approval.
+
+`VOXBOX_TEST_IMAGE` selects the published VoxBox image, including its bundled
+gem versions; overrides must include an explicit `@sha256:` digest. Empty or
+unpinned overrides fail instead of silently skipping the gate. Ordinary Go runs
+skip the Docker scenario
+unless `PUPPET_FORGE_TEST_BLACKSMITH_IMAGE` is set; `make test-blacksmith` always
+sets it. Docker Desktop must support `host.docker.internal`; the fixture listens
+on an ephemeral host port and requires random tokens. Only the publish token is
+passed to the client container, by environment variable name rather than a CLI
+value. The container runs with the invoking user's UID/GID, a read-only root
+filesystem, temporary `/tmp`, and a writable private module fixture mounted at
+`/repo`. Its private `HOME` and generated `pkg` stay in that fixture. Containers,
+listeners, temporary files, and SQL fixtures are removed afterward.
+
+```bash
+make test-blacksmith
+```
+
+This adds a client compatibility gate, not a new service operation: existing
+publication, moderation, audit, and download telemetry remains unchanged; no new
+metric, alert, dashboard panel, or deployment configuration is required.
+
 ## OpenVox 8 and 9 Installer Tests
 
 `make test-openvox`, `make release-preflight`, and `make push-release` require

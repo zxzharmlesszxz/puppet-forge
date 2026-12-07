@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+### Added
+
+- Require a real puppet-blacksmith end-to-end gate in CI and release-preflight:
+  modulebuilder build, multipart publication, Pending isolation, administrator
+  approval through Manage with CSRF and SHA-256, authenticated cross-team download,
+  archive integrity/content verification, and publication/moderation audit checks.
+  Add `make test-blacksmith` using published VoxBox 10.1.4 pinned by digest and
+  its standard `module:push` task, without a custom image, wrapper, or gem installation.
+
 ### Fixed
 
 - Preserve the root-owned `/tmp` directory and its `1777` mode in scratch images
