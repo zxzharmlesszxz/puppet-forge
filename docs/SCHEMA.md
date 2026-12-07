@@ -650,6 +650,12 @@ are removed by the namespace migration.
 Schema bootstrap is serialized in PostgreSQL with a global advisory lock. A
 binary refuses to run against a schema version newer than it understands.
 
+Schema 12 adds `oidc_sessions.preferred_username` for the verified ID-token claim.
+Existing sessions default to an empty username and retain the audit-actor fallback
+until login is repeated. The claim affects display only, not authorization.
+OIDC audit events retain name, email, email verification, and subject separately;
+historical audit records are unchanged.
+
 Schema 11 includes `upstream_catalogs`: a completion marker and indexed versions
 commit together. Delete explicitly clears completion, including when deleting
 the final release, so the next upstream request can reindex. Exact-filter reads

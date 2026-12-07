@@ -20,7 +20,7 @@ import (
 	"github.com/zxzharmlesszxz/puppet-forge/internal/domain"
 )
 
-const currentSchemaVersion = 11
+const currentSchemaVersion = 12
 
 type sqliteQueryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -150,6 +150,7 @@ create index if not exists idx_oidc_states_expires_at on oidc_states (expires_at
 
 create table if not exists oidc_sessions (
     session_hash text primary key,
+    preferred_username text not null default '',
     subject text not null,
     email text not null,
     name text not null,
@@ -421,6 +422,15 @@ func migrateSQLiteSchema(db *sql.DB, tokenHasher *auth.TokenHasher) error {
 	if !verifiedColumn {
 		if _, err := tx.Exec(`alter table oidc_sessions add column email_verified integer not null default 0`); err != nil {
 			return fmt.Errorf("migrate OIDC email verification: %w", err)
+		}
+	}
+	usernameColumn, err := sqliteTableHasColumn(tx, "oidc_sessions", "preferred_username")
+	if err != nil {
+		return err
+	}
+	if !usernameColumn {
+		if _, err := tx.Exec(`alter table oidc_sessions add column preferred_username text not null default ''`); err != nil {
+			return fmt.Errorf("migrate OIDC preferred username: %w", err)
 		}
 	}
 	orderColumn, err := sqliteTableHasColumn(tx, "releases", "version_order")
@@ -955,10 +965,10 @@ func (s *SQLiteStore) CreateOIDCSession(ctx context.Context, session OIDCSession
 		return fmt.Errorf("encode oidc session groups: %w", err)
 	}
 	if _, err := s.db.ExecContext(ctx, `
-		insert into oidc_sessions (session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified)
-		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		insert into oidc_sessions (session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified, preferred_username)
+		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, session.SessionHash, session.Subject, session.Email, session.Name, string(groupsJSON), session.CSRFSecret,
-		sqliteTime(session.CreatedAt), sqliteTime(session.ExpiresAt), sqliteTime(session.LastSeenAt), nullableSQLiteTime(session.RevokedAt), session.EmailVerified); err != nil {
+		sqliteTime(session.CreatedAt), sqliteTime(session.ExpiresAt), sqliteTime(session.LastSeenAt), nullableSQLiteTime(session.RevokedAt), session.EmailVerified, session.PreferredUsername); err != nil {
 		return fmt.Errorf("create oidc session: %w", err)
 	}
 	return nil
@@ -970,12 +980,12 @@ func (s *SQLiteStore) GetOIDCSession(ctx context.Context, sessionHash string, no
 	var createdAt, expiresAt, lastSeenAt, revokedAt sqliteTimestamp
 	err := s.db.QueryRowContext(ctx, `
 		select session_hash, subject, email, name, groups_json, csrf_secret,
-		       created_at, expires_at, last_seen_at, revoked_at, email_verified
+		       created_at, expires_at, last_seen_at, revoked_at, email_verified, preferred_username
 		from oidc_sessions
 		where session_hash = ? and revoked_at is null and expires_at > ?
 	`, sessionHash, sqliteTime(now.UTC())).Scan(
 		&session.SessionHash, &session.Subject, &session.Email, &session.Name, &groupsJSON, &session.CSRFSecret,
-		&createdAt, &expiresAt, &lastSeenAt, &revokedAt, &session.EmailVerified,
+		&createdAt, &expiresAt, &lastSeenAt, &revokedAt, &session.EmailVerified, &session.PreferredUsername,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OIDCSession{}, ErrNotFound

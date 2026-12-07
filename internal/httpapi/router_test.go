@@ -5246,17 +5246,20 @@ func TestAuditOIDCActorUsesReadableIdentity(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name, email, subject string
-		want                 string
+		username, name, email, subject string
+		want                           string
 	}{
+		{username: " mort ", name: "Admin User", email: "admin@example.com", subject: "opaque-subject", want: "mort"},
+		{username: "mort", subject: "opaque-subject", want: "mort"},
+		{username: " \t ", name: "Admin User", email: "admin@example.com", subject: "opaque-subject", want: "Admin User <admin@example.com>"},
 		{name: "Admin User", email: "admin@example.com", subject: "opaque-subject", want: "Admin User <admin@example.com>"},
 		{email: "admin@example.com", subject: "opaque-subject", want: "admin@example.com"},
 		{name: "Admin User", subject: "opaque-subject", want: "Admin User"},
 		{subject: "opaque-subject", want: "subject:opaque-subject"},
 	}
 	for _, test := range tests {
-		if actor := auditOIDCActor(test.name, test.email, test.subject); actor != test.want {
-			t.Errorf("auditOIDCActor(%q, %q, %q) = %q, want %q", test.name, test.email, test.subject, actor, test.want)
+		if actor := auditOIDCActor(test.username, test.name, test.email, test.subject); actor != test.want {
+			t.Errorf("auditOIDCActor(%q, %q, %q, %q) = %q, want %q", test.username, test.name, test.email, test.subject, actor, test.want)
 		}
 	}
 }

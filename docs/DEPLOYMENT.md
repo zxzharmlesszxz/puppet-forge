@@ -302,8 +302,11 @@ letter case, including conflicts between existing teams and legacy assignments.
 The error names the conflict; the legacy table and access configuration remain
 unchanged. Resolve the conflicting assignments explicitly and retry. Do not
 blindly lowercase namespaces: module identities retain their original case.
-The current schema version is 11, including catalog completion and durable source
-provenance. Migration removes legacy Deleted states and tombstones, invalidates
+The current schema version is 12, adding `oidc_sessions.preferred_username` with
+an empty default for existing sessions. They keep the old audit-actor fallback
+until the next OIDC login. Historical audit events are not rewritten.
+Schema 11 introduced catalog completion and durable source provenance.
+Its migration removes legacy Deleted states and tombstones, invalidates
 related catalog completion, and preserves explicit Blocked states and audit events.
 Source provenance is backfilled from surviving releases and catalog records;
 it cannot infer the source of data completely erased before this upgrade.
@@ -552,6 +555,11 @@ in the access audit diff.
 - Authorization state is single-use and expires after five minutes. The flow uses nonce binding, PKCE S256, strict issuer/audience/signature/expiry verification, and the `OIDC_SIGNING_ALGORITHMS` allowlist.
 - The browser receives only an opaque OIDC session ID. Identity claims, session-bound CSRF secret, expiry, last-seen time, and revocation state are stored in SQL; logout revokes the shared session record.
 - `OIDC_SCOPES` defaults to `openid profile email`; add `groups` when the provider only includes group claims for that scope.
+- To show usernames in audit, configure the provider (for example, Authentik's
+  profile scope mapping) to include `preferred_username` in the ID token. Forge
+  reads it only after ID-token verification, not from request headers or UserInfo.
+  Missing/blank claims retain the name/email/subject fallback. Reauthenticate
+  existing sessions to pick up the claim; usernames never grant permissions.
 - `OIDC_REDIRECT_URL` may be set explicitly, but for Kubernetes/multi-ingress deployments it is usually better to leave it empty so the service derives the callback URL from the current request host/proto and appends `/auth/callback`.
 - `PUBLIC_BASE_URL` is optional and is only a fallback. The request `Host` is used by default, so multiple ingress hostnames work without a canonical URL.
 - Forwarded host/proto are ignored unless `TRUST_FORWARDED_HEADERS=true` and the direct peer matches `TRUSTED_PROXY_CIDRS`. Configure both behind an ingress when HTTPS termination requires the protocol to be forwarded. Use `ALLOWED_PUBLIC_HOSTS` for a fixed host set; leave it empty only when ingress routing and the identity-provider redirect policy restrict a controlled dynamic DNS zone.

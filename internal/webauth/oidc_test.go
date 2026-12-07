@@ -26,16 +26,17 @@ import (
 )
 
 type oidcProviderFixture struct {
-	server         *httptest.Server
-	privateKey     *rsa.PrivateKey
-	mu             sync.Mutex
-	expectedNonce  string
-	issuerOverride string
-	audience       string
-	nonceOverride  string
-	tokenCalls     int
-	codeVerifier   string
-	emailVerified  *bool
+	server            *httptest.Server
+	privateKey        *rsa.PrivateKey
+	mu                sync.Mutex
+	expectedNonce     string
+	issuerOverride    string
+	audience          string
+	nonceOverride     string
+	tokenCalls        int
+	codeVerifier      string
+	emailVerified     *bool
+	preferredUsername string
 }
 
 func newOIDCProviderFixture(t *testing.T) *oidcProviderFixture {
@@ -88,6 +89,7 @@ func (f *oidcProviderFixture) handleToken(w http.ResponseWriter, r *http.Request
 	}
 	audience := f.audience
 	emailVerified := f.emailVerified
+	preferredUsername := f.preferredUsername
 	f.mu.Unlock()
 
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: f.privateKey}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "test-key"))
@@ -103,6 +105,9 @@ func (f *oidcProviderFixture) handleToken(w http.ResponseWriter, r *http.Request
 	}
 	if emailVerified != nil {
 		claimValues["email_verified"] = *emailVerified
+	}
+	if preferredUsername != "" {
+		claimValues["preferred_username"] = preferredUsername
 	}
 	claims, err := json.Marshal(claimValues)
 	if err != nil {
@@ -271,7 +276,7 @@ func TestOIDCFlowUsesNoncePKCEAndRejectsStateReplay(t *testing.T) {
 	callbackReq.AddCookie(stateCookie)
 	callbackRec := httptest.NewRecorder()
 	verifiedSession, authenticated := oidcAuth.Callback(callbackRec, callbackReq)
-	if !authenticated || verifiedSession.Sub == "" {
+	if !authenticated || verifiedSession.Sub == "" || verifiedSession.PreferredUsername != "" {
 		t.Fatalf("successful callback did not return a verified identity: %#v", verifiedSession)
 	}
 	callbackResp := callbackRec.Result()
@@ -312,6 +317,7 @@ func TestOIDCEmailAuthorizationRequiresVerification(t *testing.T) {
 	for _, state := range []string{"missing", "false", "true"} {
 		t.Run(state, func(t *testing.T) {
 			fixture := newOIDCProviderFixture(t)
+			fixture.preferredUsername = "preferred-admin"
 			if state != "missing" {
 				verified := state == "true"
 				fixture.emailVerified = &verified
@@ -329,13 +335,13 @@ func TestOIDCEmailAuthorizationRequiresVerification(t *testing.T) {
 			callback := httptest.NewRequest(http.MethodGet, "/auth/callback?code=code&state="+url.QueryEscape(authorizeURL.Query().Get("state")), nil)
 			callback.AddCookie(findResponseCookie(t, login.Result(), oidcAuth.stateName))
 			recorder := httptest.NewRecorder()
-			if _, ok := oidcAuth.Callback(recorder, callback); !ok {
+			if verified, ok := oidcAuth.Callback(recorder, callback); !ok || verified.PreferredUsername != "preferred-admin" {
 				t.Fatalf("callback rejected: %s", recorder.Body.String())
 			}
 			request := httptest.NewRequest(http.MethodGet, "/manage", nil)
 			request.AddCookie(findResponseCookie(t, recorder.Result(), oidcAuth.sessionName))
 			session, ok := oidcAuth.Session(request)
-			if !ok || session.Email != "user@example.com" || session.EmailVerified != (state == "true") {
+			if !ok || session.PreferredUsername != "preferred-admin" || session.Name != "Test User" || session.Sub != "user-subject" || session.Email != "user@example.com" || session.EmailVerified != (state == "true") {
 				t.Fatalf("persisted session = %#v, ok=%v", session, ok)
 			}
 			authorizer, err := internalAuth.NewAuthorizer([]internalAuth.TeamConfig{
@@ -500,10 +506,11 @@ func TestSessionCookieRoundTripAndLogout(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	session := Session{
-		Email:  "dev@example.com",
-		Name:   "Dev User",
-		Sub:    "subject",
-		Groups: []string{"teamname-devops"},
+		PreferredUsername: "dev-user",
+		Email:             "dev@example.com",
+		Name:              "Dev User",
+		Sub:               "subject",
+		Groups:            []string{"teamname-devops"},
 	}
 	req := httptest.NewRequest(http.MethodGet, "http://forge.example.com/manage", nil)
 	setOIDCTestSession(t, auth, rec, req, session)
@@ -516,7 +523,7 @@ func TestSessionCookieRoundTripAndLogout(t *testing.T) {
 	if !ok {
 		t.Fatal("expected session")
 	}
-	if got.Email != session.Email || got.Sub != session.Sub || len(got.Groups) != 1 || got.Groups[0] != "teamname-devops" {
+	if got.PreferredUsername != session.PreferredUsername || got.Email != session.Email || got.Sub != session.Sub || len(got.Groups) != 1 || got.Groups[0] != "teamname-devops" {
 		t.Fatalf("unexpected session: %#v", got)
 	}
 
@@ -556,7 +563,7 @@ func TestOIDCSessionCookieIsOpaqueAndContainsNoPII(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "http://forge.example.com/manage", nil)
-	session := Session{Email: "dev@example.com", Name: "Dev User", Sub: "subject", Groups: []string{"teamname-devops"}}
+	session := Session{PreferredUsername: "private-user-name", Email: "dev@example.com", Name: "Dev User", Sub: "subject", Groups: []string{"teamname-devops"}}
 	setOIDCTestSession(t, auth, rec, req, session)
 
 	resp := rec.Result()
@@ -566,8 +573,8 @@ func TestOIDCSessionCookieIsOpaqueAndContainsNoPII(t *testing.T) {
 	if len(resp.Cookies()) != 1 {
 		t.Fatalf("expected one session cookie, got %d", len(resp.Cookies()))
 	}
-	if strings.Contains(resp.Cookies()[0].Value, session.Email) {
-		t.Fatalf("session cookie contains plaintext email: %q", resp.Cookies()[0].Value)
+	if strings.Contains(resp.Cookies()[0].Value, session.Email) || strings.Contains(resp.Cookies()[0].Value, session.PreferredUsername) {
+		t.Fatal("session cookie contains plaintext identity")
 	}
 
 	req.AddCookie(resp.Cookies()[0])

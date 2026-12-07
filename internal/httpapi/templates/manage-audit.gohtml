@@ -33,6 +33,9 @@
           {{if .TargetTokenID}}<dt>Target token ID</dt><dd><code>{{.TargetTokenID}}</code></dd>{{end}}
           {{if .ActorTokenID}}<dt>Actor token ID</dt><dd><code>{{.ActorTokenID}}</code></dd>{{end}}
           {{if .OIDCSubject}}<dt>OIDC subject</dt><dd><code>{{.OIDCSubject}}</code></dd>{{end}}
+          {{if .OIDCName}}<dt>OIDC name</dt><dd>{{.OIDCName}}</dd>{{end}}
+          {{if .OIDCEmail}}<dt>OIDC email</dt><dd>{{.OIDCEmail}}</dd>{{end}}
+          {{if .OIDCEmailVerified}}<dt>OIDC email verified</dt><dd>{{.OIDCEmailVerified}}</dd>{{end}}
           {{if .SHA256}}<dt>Archive SHA256</dt><dd><code>{{.SHA256}}</code></dd>{{end}}
         </dl></details>
       </td>

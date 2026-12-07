@@ -21,6 +21,13 @@
   Оновлено digest Go 1.27.4 для builder та integration runner. npm-пакети
   Playwright і контейнер узгоджено на 1.65.2, типи Node оновлено до 26.6.11.
   setup-go 7.1.0, action-gh-release 3.0.5 та cosign-installer 4.1.4 зафіксовано SHA.
+- Actor OIDC-аудиту використовує claim `preferred_username` із перевіреного
+  ID token зі збереженням fallback за ім'ям/email/subject. Ім'я, email, ознака
+  підтвердження email і стабільний subject зберігаються в деталях аудиту.
+  Схема 12 зберігає username у SQL-сесіях; наявні сесії та історичні події
+  зберігають попередню ідентичність. Авторизація й actor токенів не змінюються.
+  Додано регресійні тести callback, сесій, міграції, відображення аудиту та
+  паритету SQLite/PostgreSQL.
 - Оновлено групу AWS SDK, pgx, `golang.org/x/mod` і Google API з PR #37.
   `azure/setup-helm` оновлено до 5.1.0, Grafana до 13.3.1; digest PostgreSQL 18.6
   узгоджено в Compose, CI та integration tests.

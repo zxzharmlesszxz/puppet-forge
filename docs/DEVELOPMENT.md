@@ -152,8 +152,13 @@ issuer host while keeping the browser-facing Forge URL as the redirect URI.
 ## Authentication Diagnostics
 
 The audit event `oidc_login` records success only after the callback verifies the
-ID token and creates the local session. It uses the verified name/email as the
-actor and retains `oidc_subject` for correlation. Starting a login is not audited
+ID token and creates the local session. The actor is the non-blank
+`preferred_username` claim from the verified ID token, falling back to name/email,
+email, name, then `subject:<sub>`. Audit attributes retain `oidc_name`, `oidc_email`,
+`oidc_email_verified`, `oidc_preferred_username`, and `oidc_subject`; identity details
+are visible in the global and team audit's Technical context. A username is a
+display value, not a unique identifier or an authorization mapping.
+Starting a login is not audited
 as successful authentication; old `oidc_login_start` records remain historical.
 Login events retain the user's team memberships at login time in `actor_teams`.
 The same event appears once in the global audit and in each matching team's

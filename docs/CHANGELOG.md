@@ -21,6 +21,12 @@
   Refresh the Go 1.27.4 builder/integration image digest. Align Playwright npm
   packages and its container on 1.65.2, and update Node types to 26.6.11.
   Pin setup-go 7.1.0, action-gh-release 3.0.5, and cosign-installer 4.1.4 by SHA.
+- Use the verified OIDC `preferred_username` claim as the audit actor, retaining
+  the name/email/subject fallback. Preserve name, email, email verification, and
+  stable subject in audit details. Persist usernames in SQL sessions with schema
+  12; existing sessions and historical events retain their prior identity.
+  Authorization and token actors are unchanged. Add callback, session, migration,
+  audit-display, and SQLite/PostgreSQL parity regression coverage.
 - Update the AWS SDK group, pgx, `golang.org/x/mod`, and Google API dependencies
   from PR #37. Update `azure/setup-helm` to 5.1.0, Grafana to 13.3.1, and the
   PostgreSQL 18.6 image digest consistently in Compose, CI, and integration tests.
