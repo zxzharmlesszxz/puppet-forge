@@ -19,7 +19,16 @@ import (
 
 func TestPublishAllowedSources(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/api/v1/modules", "/v3/releases", "/manage/modules"} {
+	for _, route := range []struct {
+		name, path string
+		multipart  bool
+	}{
+		{"v1 multipart", "/api/v1/modules", false},
+		{"v3 JSON", "/v3/releases", false},
+		{"v3 multipart", "/v3/releases", true},
+		{"manage", "/manage/modules", false},
+	} {
+		path := route.path
 		for _, tc := range []struct {
 			name, remote, forwarded string
 			trust, unrestricted     bool
@@ -39,7 +48,7 @@ func TestPublishAllowedSources(t *testing.T) {
 			{name: "trusted proxy", remote: "10.0.0.1:1234", forwarded: "192.0.2.7", trust: true, allowed: true},
 			{name: "spoofed first hop", remote: "10.0.0.1:1234", forwarded: "192.0.2.7, 198.51.100.1", trust: true},
 		} {
-			t.Run(path+"/"+tc.name, func(t *testing.T) {
+			t.Run(route.name+"/"+tc.name, func(t *testing.T) {
 				t.Parallel()
 				st := newHTTPAPITestStore(t)
 				authorizer := newAdminAuthorizer(t, auth.TeamConfig{Team: "teamname", PublishTokens: []string{"publish-token"}})
@@ -67,6 +76,9 @@ func TestPublishAllowedSources(t *testing.T) {
 				}
 				archive := buildV3PublishArchive(t, "teamname", "module", "1.0.0")
 				req := publishSourceRequest(t, path, archive, csrf)
+				if route.multipart {
+					req = newV3MultipartRequest(t, path, archive, nil, 1)
+				}
 				req.RemoteAddr = tc.remote
 				req.Header.Set("Authorization", "Bearer publish-token")
 				if path == "/manage/modules" {

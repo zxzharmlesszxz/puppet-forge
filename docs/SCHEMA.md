@@ -235,7 +235,7 @@ listed with the methods used by their normal clients.
 | `GET`, `HEAD`   | `/api/v1/modules/{owner}/{name}/versions/{version}/download`   | stream release bytes                                                | read capability, range/ETag support, local download rate limit                                                                         |
 | `GET`           | `/v3/modules`                                                  | Forge-compatible combined module catalog                            | read capability unless public access; local SQL filtering and pagination                                                               |
 | `GET`           | `/v3/releases`                                                 | Forge-compatible combined release catalog                           | read capability unless public access; local SQL filtering and pagination with required metadata repair on the returned page            |
-| `POST`          | `/v3/releases`                                                 | publish PDK JSON/base64 `file`                                      | publish capability for metadata owner; shared publish rate limit and archive limits                                                    |
+| `POST`          | `/v3/releases`                                                 | publish PDK JSON/base64 or blacksmith multipart `file` (no `space`) | publish capability for metadata owner; shared publish rate limit and archive limits                                                    |
 | `GET`           | `/v3/modules/{slug}`                                           | Puppet Forge v3 module metadata                                     | read capability unless public access; indexes missing catalogs; module metadata does not mark latest as used                           |
 | `GET`           | `/v3/releases/{slug}`                                          | Puppet Forge v3 release metadata                                    | read capability unless public access; complete checksum fields                                                                         |
 | `GET`, `HEAD`   | `/v3/files/{filename}`                                         | Puppet Forge-compatible artifact stream                             | read capability unless public access; shared cold-cache coordination and range support                                                 |
@@ -272,7 +272,7 @@ sequenceDiagram
     participant DB as Shared PostgreSQL
     participant O as Shared object storage
 
-    C->>H: POST multipart archive or V3 JSON/base64 file
+    C->>H: POST V1 multipart or V3 JSON/base64 or multipart file
     H->>A: authenticate publish-capable principal
     A->>DB: load current access config or token
     DB-->>A: additive effective capabilities
@@ -302,9 +302,10 @@ sequenceDiagram
 
 Publish invariants:
 
-1. `file` is required. Multipart publishing may include optional `space`, while
-   V3 publishing derives it from metadata; caller-provided identity overrides
-   are rejected.
+1. `file` is required. V1 multipart publishing may include optional `space`.
+   V3 derives it from metadata; V3 multipart accepts exactly one file, rejects
+   additional form fields (including empty `space`) and a `space` query parameter.
+   Caller-provided identity overrides are rejected.
 2. `metadata.json` is the identity source of truth.
 3. The archive owner must be authorized for the token and must equal `space`
    when that field is supplied.
@@ -648,6 +649,12 @@ are removed by the namespace migration.
 
 Schema bootstrap is serialized in PostgreSQL with a global advisory lock. A
 binary refuses to run against a schema version newer than it understands.
+
+Schema 12 adds `oidc_sessions.preferred_username` for the verified ID-token claim.
+Existing sessions default to an empty username and retain the audit-actor fallback
+until login is repeated. The claim affects display only, not authorization.
+OIDC audit events retain name, email, email verification, and subject separately;
+historical audit records are unchanged.
 
 Schema 11 includes `upstream_catalogs`: a completion marker and indexed versions
 commit together. Delete explicitly clears completion, including when deleting

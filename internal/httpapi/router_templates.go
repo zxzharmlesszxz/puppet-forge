@@ -206,23 +206,26 @@ type manageAuditData struct {
 }
 
 type manageAuditRow struct {
-	OccurredAt    string
-	OccurredDate  string
-	OccurredTime  string
-	Actor         string
-	AuthMethod    string
-	Action        string
-	Result        string
-	Reason        string
-	Target        string
-	Details       string
-	Justification string
-	SHA256        string
-	TargetTokenID string
-	ActorTokenID  string
-	OIDCSubject   string
-	RequestID     string
-	SourceIP      string
+	OccurredAt        string
+	OccurredDate      string
+	OccurredTime      string
+	Actor             string
+	AuthMethod        string
+	Action            string
+	Result            string
+	Reason            string
+	Target            string
+	Details           string
+	Justification     string
+	SHA256            string
+	TargetTokenID     string
+	ActorTokenID      string
+	OIDCSubject       string
+	OIDCName          string
+	OIDCEmail         string
+	OIDCEmailVerified string
+	RequestID         string
+	SourceIP          string
 }
 
 type managePublishSpaceAssignment struct {
@@ -474,6 +477,7 @@ type manageModuleRow struct {
 	Module                domain.Module
 	Versions              []manageVersionRow
 	ReleaseCount          int
+	PendingReleaseCount   int
 	CanDelete             bool
 	CanClearCache         bool
 	CanForceDeleteModule  bool

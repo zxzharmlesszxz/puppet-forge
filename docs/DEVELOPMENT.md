@@ -152,8 +152,13 @@ issuer host while keeping the browser-facing Forge URL as the redirect URI.
 ## Authentication Diagnostics
 
 The audit event `oidc_login` records success only after the callback verifies the
-ID token and creates the local session. It uses the verified name/email as the
-actor and retains `oidc_subject` for correlation. Starting a login is not audited
+ID token and creates the local session. The actor is the non-blank
+`preferred_username` claim from the verified ID token, falling back to name/email,
+email, name, then `subject:<sub>`. Audit attributes retain `oidc_name`, `oidc_email`,
+`oidc_email_verified`, `oidc_preferred_username`, and `oidc_subject`; identity details
+are visible in the global and team audit's Technical context. A username is a
+display value, not a unique identifier or an authorization mapping.
+Starting a login is not audited
 as successful authentication; old `oidc_login_start` records remain historical.
 Login events retain the user's team memberships at login time in `actor_teams`.
 The same event appears once in the global audit and in each matching team's
@@ -201,7 +206,18 @@ make helm-package
 
 `make http-smoke` checks a running HTTP instance: `/healthz`, `/readyz`, the separate metrics listener, public HTML catalog, token login form, read API policy for `PUBLIC_MODULE_ACCESS`, and admin-token read/login. Override `SMOKE_BASE_URL`, `SMOKE_METRICS_URL`, `SMOKE_PUBLIC_MODULE_ACCESS`, and `SMOKE_ADMIN_TOKEN` for non-default instances.
 
-`make docker-smoke` builds the final image and verifies its non-root UID, embedded version, help output, and OCI version label. `make compose-smoke` starts the local Compose stack in detached mode, runs HTTP smoke, runs r10k one-shot, and returns the r10k exit code.
+`make docker-smoke` builds the final scratch image and verifies its actual non-root
+UID/GID, temporary storage, CA bundle, embedded version, help output, and OCI version
+label. Before creating temporary files, it requires `/tmp` to be a real directory
+(not a symlink), owned by `0:0`, with mode `1777` including the sticky bit.
+It then creates and writes files there as UID/GID `10001:10001`.
+A separately built static probe is mounted only for the test: it runs without
+external networking, checks the built-in healthcheck against local HTTP/HTTPS
+fixtures, rejects redirects, non-200 responses, and untrusted certificates, and
+accepts a mounted CA bundle. It runs both with the image's writable `/tmp` and with
+a read-only root filesystem plus a `/tmp` tmpfs. The probe is not part of the image.
+`make compose-smoke` starts the local Compose stack in detached mode, runs HTTP
+smoke, runs r10k one-shot, and returns the r10k exit code.
 
 `make test-browser` starts the Go rendering fixture on the host and runs the browser
 suite in the pinned official Playwright Docker image. Dependencies are installed in
@@ -214,8 +230,9 @@ external fixture, explicitly set both `BROWSER_FIXTURE_URL` (host access) and
 
 By default, the Makefile uses `go`, `gofmt`, and `golangci-lint` from `PATH`. Override tools with variables:
 
-Go 1.27.3 or newer is required; it includes the standard-library security fix for
-GO-2026-6809. Docker builds, integration runners, and CI use the same patch version.
+Go 1.27.4 or newer is required; it includes the standard-library security fixes
+for GO-2026-6809 and GO-2026-6859 (the HTTP/1 `MaxBytesReader` header race).
+Docker builds, integration runners, and CI use the same patch version.
 
 ```bash
 GO=go GOLANGCI_LINT=golangci-lint make check
@@ -229,6 +246,10 @@ reports zero issues.
 
 `make helm-lint` validates unreleased chart sources with the development values
 matrix; those values are not intended for production deployment.
+
+Trivy misconfiguration scanning combines `values-gcs.yaml` with `values-dev.yaml`
+so the required artifact backend is set and Helm manifests are scanned rather
+than skipped. These are rendering inputs only; no GCS connection is made.
 
 ## GitHub Actions
 
@@ -265,32 +286,101 @@ helm repo update puppet-forge
 helm search repo puppet-forge/puppet-forge --versions
 ```
 
-## OpenVox 8 Installer Tests
+## Blacksmith Publication and Approval Test
 
-`make release-preflight` and `make push-release` include the standard OpenVox 8
-installer test. The reusable CI checks also run it in the required **OpenVox
-Installer** job, so pushing a tag directly cannot bypass this release gate.
+`make test-blacksmith` runs the real `puppet-blacksmith` client against an
+isolated authenticated Forge with a fresh SQLite database and in-memory artifact
+storage. It is required by `release-preflight`, `push-release`, and the reusable
+CI checks used by both CI and Release; it is not an optional or allowed-to-fail job.
+
+The test uses the published [VoxBox image](https://github.com/voxpupuli/container-voxbox)
+`voxpupuli/voxbox:10.1.4-openvox8.34.0`, pinned by its multi-platform SHA-256 digest
+in `Makefile.mk` (Linux amd64 and arm64). Its standard entrypoint is
+`bundle exec rake -f /opt/voxbox/Rakefile`; the only task passed to it is
+`module:push`. VoxBox's bundled Blacksmith and modulebuilder build the archive
+and send multipart `POST /v3/releases`. The test reads the resulting local
+`pkg` archive and compares its SHA-256 with the stored release and downloaded bytes.
+There is no custom Ruby image, wrapper, image build, gem installation, mock
+uploader, curl replacement, external Forge, or corporate Git dependency.
+Neither `release` nor `module:release` is run; no Git tags or commits are pushed.
+
+The fixture verifies that publication creates a Pending module and release,
+the client archive SHA-256 is preserved, a reader cannot download Pending content,
+and a publish-only token cannot access moderation. An administrator signs in to
+Manage and submits approval with CSRF protection and the reviewed SHA-256. A
+separate team's read token then downloads the archive; the test checks its
+SHA-256, metadata, README, Puppet source, and successful publication/moderation
+audit events. Anonymous downloads remain rejected after approval.
+
+`VOXBOX_TEST_IMAGE` selects the published VoxBox image, including its bundled
+gem versions; overrides must include an explicit `@sha256:` digest. Empty or
+unpinned overrides fail instead of silently skipping the gate. Ordinary Go runs
+skip the Docker scenario
+unless `PUPPET_FORGE_TEST_BLACKSMITH_IMAGE` is set; `make test-blacksmith` always
+sets it. Docker Desktop must support `host.docker.internal`; the fixture listens
+on an ephemeral host port and requires random tokens. Only the publish token is
+passed to the client container, by environment variable name rather than a CLI
+value. The container runs with the invoking user's UID/GID, a read-only root
+filesystem, temporary `/tmp`, and a writable private module fixture mounted at
+`/repo`. Its private `HOME` and generated `pkg` stay in that fixture. Containers,
+listeners, temporary files, and SQL fixtures are removed afterward.
+
+```bash
+make test-blacksmith
+```
+
+This adds a client compatibility gate, not a new service operation: existing
+publication, moderation, audit, and download telemetry remains unchanged; no new
+metric, alert, dashboard panel, or deployment configuration is required.
+
+## OpenVox 8 and 9 Installer Tests
+
+`make test-openvox`, `make release-preflight`, and `make push-release` require
+both the standard OpenVox 8 and OpenVox 9 installer tests. Reusable CI checks
+run them as separate required matrix jobs; failure of one does not cancel the
+other. Pushing a tag directly cannot bypass these release gates.
 `OPENVOX_TEST_IMAGE` defaults to
 `ghcr.io/openvoxproject/openvoxagent:8.31.0`, pinned by digest in `Makefile.mk`; override it with an
 [official OpenVox agent image](https://github.com/OpenVoxProject/container-openvoxagent)
-of major version 8, preferably pinned by digest. An empty override fails the test
-instead of silently skipping this release gate.
+of major version 8, preferably pinned by digest.
+
+The official agent container repository does not yet publish a version 9 image.
+`make openvox9-image` builds a separate non-root test image from
+`testdata/openvox/Dockerfile`: Debian 13 pinned by digest, a SHA-256-checked
+repository bootstrap package, and OpenVox `9.5.0-1+debian13` from the official
+signed APT repository. `OPENVOX9_PACKAGE_VERSION` pins the package;
+`OPENVOX9_TEST_IMAGE` defaults to the corresponding local image tag. Supplying
+another image skips this build, but the installer must identify itself as 9.x.
+The image is used only for tests, not as the Forge runtime. Empty image overrides
+fail rather than silently skipping the gate. Both tests verify the actual major
+version inside the container.
+
+The wrapper creates a private writable `HOME` before its first `puppet --version`
+call, so a numeric non-root UID does not attempt to initialize `/.puppetlabs`.
+That home and the installer configuration are removed on exit, including a
+version mismatch; a shell regression test covers both major versions without Docker.
+
 The test starts an ephemeral authenticated Forge and upstream JSON fixture,
 then runs the unmodified installer inside Docker:
 
 ```bash
-make test-openvox OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
+make test-openvox
+make test-openvox8
+make test-openvox9
 ```
 
 The fixture contains valid synthetic archives for Common 1.0.0, apt 11.4.0,
-and stdlib 10.1.0, including dependencies. The upstream modules are initially
+and stdlib 10.1.0, including dependencies and an `openvox` requirement covering
+both major versions. These are synthetic fixtures, not a declaration that these
+real module versions support OpenVox 9. The upstream modules are initially
 absent from SQL and their archives are absent from object storage. It rejects
 anonymous V3 access and checks first-query catalog indexing, artifact download,
 and warm-cache installation with fresh client
 directories. Containers, listeners, and SQL fixtures are removed afterward.
 This verifies protocol compatibility, not the contents of real upstream or
 private modules. Ordinary Go checks skip it unless
-`PUPPET_FORGE_TEST_OPENVOX_IMAGE` is set. Docker Desktop must allow container
+`PUPPET_FORGE_TEST_OPENVOX_IMAGE` (8) or `PUPPET_FORGE_TEST_OPENVOX9_IMAGE` (9)
+is set. Each major gets its own fresh fixture. Docker Desktop must allow container
 access to `host.docker.internal`; the temporary fixture listens on an ephemeral
 host port and requires a random token.
 
@@ -302,6 +392,11 @@ export OPENVOX_READ_TOKEN='<read-token>'
 export OPENVOX_COMMON_MODULE='<owner-common>'
 make openvox-smoke OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
 ```
+
+For version 9, first build the test image, then use its tag with
+`OPENVOX_EXPECTED_MAJOR=9` in the environment. The smoke script defaults to
+major 8 and rejects an image whose actual installer major differs. This checks
+real module metadata as published; it never broadens compatibility requirements.
 
 `OPENVOX_FORGE_URL` defaults to `http://host.docker.internal:8080` in the container.
 Override it for another reachable Forge origin. `OPENVOX_COMMON_VERSION`

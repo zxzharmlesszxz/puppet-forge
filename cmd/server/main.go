@@ -38,6 +38,9 @@ func newLogger(output io.Writer, level slog.Leveler) *slog.Logger {
 }
 
 func run() (runErr error) {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		return runHealthcheck(os.Args[2:])
+	}
 	cfg, err := config.LoadCommandLine(os.Args[1:])
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {

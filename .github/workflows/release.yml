@@ -14,8 +14,8 @@ concurrency:
 env:
   RELEASE_PLATFORMS: "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"
   DOCKER_PLATFORMS: "linux/amd64,linux/arm64"
-  GO_VERSION: "1.27.3"
-  TRIVY_VERSION: v0.76.2
+  GO_VERSION: "1.27.4"
+  TRIVY_VERSION: v0.77.0
 
 permissions:
   contents: read
@@ -60,7 +60,7 @@ jobs:
       - preflight
     uses: ./.github/workflows/checks.yml
     with:
-      go-version: "1.27.3"
+      go-version: "1.27.4"
       release-platforms: "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"
 
   release:
@@ -79,7 +79,7 @@ jobs:
           fetch-tags: true
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
 
@@ -96,7 +96,7 @@ jobs:
           output: dist/sbom.cdx.json
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.ref_name }}
           body: "Release ${{ github.ref_name }}"
@@ -153,7 +153,7 @@ jobs:
           sbom: true
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Sign Docker Image
         env:
@@ -177,7 +177,7 @@ jobs:
           fetch-tags: true
 
       - name: Set up Helm
-        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
 
       - name: Configure Git
         run: |

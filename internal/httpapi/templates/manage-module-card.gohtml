@@ -7,6 +7,7 @@
     <span class="item-subtitle">{{if .Module.LatestVersion}}{{.Module.LatestVersion}}{{else}}none{{end}}</span>
     <span class="badge">{{$releaseCount}} version{{if ne $releaseCount 1}}s{{end}}</span>
     {{template "module-state" .Module.Status.State}}
+    {{if .PendingReleaseCount}}<span class="pending-release-count" role="img" title="{{.PendingReleaseCount}} release{{if ne .PendingReleaseCount 1}}s{{end}} pending approval" aria-label="{{.PendingReleaseCount}} release{{if ne .PendingReleaseCount 1}}s{{end}} pending approval"><span class="module-state state-pending" aria-hidden="true"></span>{{.PendingReleaseCount}} pending</span>{{end}}
     {{if or .CanDelete .CanForceDeleteModule .CanClearCache}}
     <span class="module-actions">
       {{if .CanClearCache}}<button class="module-action" type="submit" form="clear-cache-{{.Module.Owner}}-{{.Module.Name}}" title="Clear cached archives" aria-label="Clear cached archives">{{template "module-action-icon" "clear-cache"}}</button>{{end}}

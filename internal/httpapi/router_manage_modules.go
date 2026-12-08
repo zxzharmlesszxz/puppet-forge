@@ -147,9 +147,14 @@ func (r *Router) loadManageModuleRows(ctx context.Context, principal auth.Princi
 		if err != nil {
 			return nil, 0, err
 		}
+		count := releaseCounts[module.Owner+"\x00"+module.Name]
+		if !canDeleteInSpace(principal, module.Owner) {
+			count.Pending = 0
+		}
 		rows = append(rows, manageModuleRow{
 			Module:                module,
-			ReleaseCount:          releaseCounts[module.Owner+"\x00"+module.Name],
+			ReleaseCount:          count.Count,
+			PendingReleaseCount:   count.Pending,
 			CanDelete:             canDelete,
 			CanClearCache:         canClearCache,
 			CanForceDeleteModule:  canDelete,
@@ -187,7 +192,11 @@ func (r *Router) loadManageModuleCard(ctx context.Context, principal auth.Princi
 		active[release.Version] = struct{}{}
 	}
 	rows := make([]manageVersionRow, 0, len(versions))
+	pending := 0
 	for _, version := range versions {
+		if version.Status.State == domain.StatePending && canDeleteInSpace(principal, owner) {
+			pending++
+		}
 		_, inUse := active[version.Version]
 		rows = append(rows, manageVersionRow{Version: version.Version, Status: version.Status, Active: inUse, Latest: version.Version == module.LatestVersion, ModerationURL: manageModerationURL(owner, name, version.Version)})
 	}
@@ -203,6 +212,7 @@ func (r *Router) loadManageModuleCard(ctx context.Context, principal auth.Princi
 		Module:                module,
 		Versions:              rows,
 		ReleaseCount:          len(rows),
+		PendingReleaseCount:   pending,
 		CanDelete:             canDelete,
 		CanClearCache:         canClearCache,
 		CanForceDeleteModule:  canDelete,

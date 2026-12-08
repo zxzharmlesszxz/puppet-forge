@@ -153,8 +153,12 @@ redirect URI.
 ## Діагностика автентифікації
 
 Подія аудиту `oidc_login` фіксує успіх лише після перевірки ID token у callback
-та створення локальної сесії. Автор визначається за перевіреними ім'ям/email,
-а `oidc_subject` зберігається для зіставлення подій. Початок входу не записується
+та створення локальної сесії. Actor визначається за непробільним claim
+`preferred_username` із перевіреного ID token; fallback: ім'я/email, email, ім'я,
+потім `subject:<sub>`. Атрибути аудиту зберігають `oidc_name`, `oidc_email`,
+`oidc_email_verified`, `oidc_preferred_username` та `oidc_subject`; дані особи
+видно в Technical context глобального й командного аудиту. Username є підписом,
+а не унікальним ідентифікатором чи зіставленням прав. Початок входу не записується
 як успішна автентифікація; старі записи `oidc_login_start` лишаються історичними.
 Подія входу зберігає членство користувача в командах на момент входу в `actor_teams`.
 Один запис відображається в глобальному аудиті та аудиті кожної відповідної команди.
@@ -200,12 +204,27 @@ make oidc-preflight
 make helm-package
 ```
 
-`make http-smoke` перевіряє вже запущений HTTP-сервіс: `/healthz`, `/readyz`, окремий сервер метрик, публічний HTML-каталог, форму входу за токеном, політику API читання для `PUBLIC_MODULE_ACCESS` та читання і вхід за адміністративним токеном. Для нестандартних URL або токена використовуй `SMOKE_BASE_URL`, `SMOKE_METRICS_URL`, `SMOKE_PUBLIC_MODULE_ACCESS` і `SMOKE_ADMIN_TOKEN`. `make docker-smoke` збирає фінальний image і перевіряє non-root UID, вбудовану версію, довідку та OCI-мітку версії. `make compose-smoke` запускає локальний набір Compose у фоновому режимі, виконує димові перевірки HTTP та одноразовий запуск r10k, а код завершення r10k повертає до Makefile.
+`make http-smoke` перевіряє вже запущений HTTP-сервіс: `/healthz`, `/readyz`, окремий сервер метрик, публічний HTML-каталог, форму входу за токеном, політику API читання для `PUBLIC_MODULE_ACCESS` та читання і вхід за адміністративним токеном. Для нестандартних URL або токена використовуй `SMOKE_BASE_URL`, `SMOKE_METRICS_URL`, `SMOKE_PUBLIC_MODULE_ACCESS` і `SMOKE_ADMIN_TOKEN`.
+
+`make docker-smoke` збирає фінальний scratch-образ і перевіряє фактичні non-root
+UID/GID, тимчасове сховище, CA bundle, вбудовану версію, довідку та OCI-мітку версії.
+Перед створенням тимчасових файлів `/tmp` має бути справжнім каталогом (не symlink),
+належати `0:0` і мати права `1777`, включно зі sticky bit. Потім перевіряється
+створення й запис файлів від UID/GID `10001:10001`.
+Окремий статичний probe монтується лише на час тесту: без зовнішньої мережі він
+перевіряє вбудований healthcheck на локальних HTTP/HTTPS fixtures, відхиляє
+редиректи, відповіді не-200 та недовірені сертифікати, приймає змонтований CA bundle.
+Перевірка виконується з writable `/tmp` образу та з read-only кореневою файловою
+системою і tmpfs у `/tmp`. Probe не потрапляє до образу.
+`make compose-smoke` запускає локальний набір Compose у фоновому режимі, виконує
+димові перевірки HTTP та одноразовий запуск r10k, а код завершення r10k повертає
+до Makefile.
 
 За замовчуванням Makefile використовує `go`, `gofmt` і `golangci-lint` з `PATH`. Інструменти можна перевизначати через змінні:
 
-Потрібен Go 1.27.3 або новіший із виправленням GO-2026-6809 у стандартній
-бібліотеці. Docker-збірки, integration runners та CI використовують однакову patch-версію.
+Потрібен Go 1.27.4 або новіший із виправленнями GO-2026-6809 та GO-2026-6859
+у стандартній бібліотеці (race HTTP/1-заголовків у `MaxBytesReader`).
+Docker-збірки, integration runners та CI використовують однакову patch-версію.
 
 ```bash
 GO=go GOLANGCI_LINT=golangci-lint make check
@@ -219,6 +238,10 @@ GO=go GOLANGCI_LINT=golangci-lint make check
 
 `make helm-lint` перевіряє нерелізний код чарту з development values matrix; ці
 values не призначені для production-розгортання.
+
+Trivy misconfiguration scan поєднує `values-gcs.yaml` із `values-dev.yaml`, щоб
+задати обов'язковий backend артефактів і перевірити Helm-маніфести, а не пропустити
+чарт. Це лише параметри рендерингу; з'єднання з GCS не виконується.
 
 `make test-browser` запускає Go fixture для рендерингу на основній машині, а браузерні
 тести виконує в зафіксованому офіційному Docker image Playwright. Залежності
@@ -264,31 +287,97 @@ helm repo update puppet-forge
 helm search repo puppet-forge/puppet-forge --versions
 ```
 
-## Тести Installer OpenVox 8
+## Тест Публікації Та Погодження Blacksmith
 
-`make release-preflight` і `make push-release` включають тест стандартного installer
-OpenVox 8. Спільний CI також запускає його в обов'язковій job **OpenVox
-Installer**: прямий push тегу не обходить цей релізний gate.
+`make test-blacksmith` запускає справжній клієнт `puppet-blacksmith` проти
+ізольованого авторизованого Forge з чистою SQLite та сховищем архівів у пам'яті.
+Перевірка обов'язкова для `release-preflight`, `push-release` та спільного CI,
+який використовують CI і Release; job не є опційною та не дозволяє помилки.
+
+Тест використовує опублікований [образ VoxBox](https://github.com/voxpupuli/container-voxbox)
+`voxpupuli/voxbox:10.1.4-openvox8.34.0`, зафіксований multi-platform SHA-256 digest
+у `Makefile.mk` (Linux amd64 та arm64). Штатний entrypoint —
+`bundle exec rake -f /opt/voxbox/Rakefile`; йому передається лише задача
+`module:push`. Вбудовані Blacksmith і modulebuilder збирають архів і надсилають
+multipart `POST /v3/releases`. Тест читає створений локальний архів у `pkg` та
+звіряє його SHA-256 із записом релізу й завантаженими байтами.
+Немає власного Ruby-образу, wrapper, збірки образу, встановлення gem-пакетів,
+підміни uploader, заміни на curl, зовнішнього Forge чи корпоративного Git.
+`release` та `module:release` не запускаються; Git-теги й коміти не пушаться.
+
+Fixture перевіряє Pending для нового модуля й релізу, збереження клієнтського
+SHA-256, заборону завантаження Pending читачем і недоступність модерації для
+publish-only токена. Адміністратор входить у Manage та надсилає погодження з
+CSRF-захистом і переглянутим SHA-256. Read-токен іншої команди завантажує архів;
+перевіряються SHA-256, metadata, README, Puppet-код та успішні записи аудиту
+публікації й модерації. Анонімне завантаження заборонене й після погодження.
+
+`VOXBOX_TEST_IMAGE` задає опублікований образ VoxBox із вбудованими версіями gem;
+перевизначення обов'язково має містити явний `@sha256:` digest. Порожній або
+незафіксований образ завершується помилкою, а не пропускає gate. Звичайний Go-прогін
+пропускає Docker-сценарій без `PUPPET_FORGE_TEST_BLACKSMITH_IMAGE`; `make test-blacksmith`
+завжди задає цю змінну. Docker Desktop має підтримувати `host.docker.internal`;
+fixture слухає випадковий порт хоста й вимагає випадкові токени. Контейнер клієнта
+отримує лише publish-токен: через ім'я змінної середовища, не її значення в CLI.
+Контейнер працює з UID/GID користувача, read-only кореневою файловою системою,
+тимчасовим `/tmp` і приватним writable fixture модуля у `/repo`. Окремий `HOME`
+та створений `pkg` залишаються у fixture. Контейнери, listeners, тимчасові файли
+та SQL fixtures прибираються після тесту.
+
+```bash
+make test-blacksmith
+```
+
+Це gate сумісності клієнта, а не нова операція сервісу: чинна телеметрія
+публікації, модерації, аудиту й завантаження не змінюється. Нові метрики,
+алерти, панелі борди чи параметри деплою не потрібні.
+
+## Тести Installer OpenVox 8 і 9
+
+`make test-openvox`, `make release-preflight` і `make push-release` вимагають
+обидві перевірки стандартного installer OpenVox 8 та 9. Спільний CI запускає
+окремі обов'язкові matrix jobs; помилка однієї не скасовує другу. Прямий push
+тегу не обходить ці релізні gates.
 `OPENVOX_TEST_IMAGE` типово містить образ
 `ghcr.io/openvoxproject/openvoxagent:8.31.0`, зафіксований digest у `Makefile.mk`; можна вказати інший
 [офіційний образ агента OpenVox](https://github.com/OpenVoxProject/container-openvoxagent)
-версії 8, бажано з digest. Порожнє перевизначення завершується помилкою,
-а не пропускає цей релізний gate.
+версії 8, бажано з digest.
+
+Офіційний контейнерний репозиторій агента ще не публікує образ дев'ятки.
+`make openvox9-image` збирає окремий non-root тестовий образ за
+`testdata/openvox/Dockerfile`: Debian 13 із digest, bootstrap-пакет репозиторію
+з перевіркою SHA-256 та OpenVox `9.5.0-1+debian13` з офіційного підписаного APT.
+`OPENVOX9_PACKAGE_VERSION` фіксує версію пакета; `OPENVOX9_TEST_IMAGE` типово
+вказує відповідний локальний тег. Інший образ пропускає цю збірку, але installer
+у ньому повинен бути версії 9.x. Образ використовується лише для тестів,
+не як runtime Forge. Порожні перевизначення образів завершуються помилкою,
+а не пропускають gate. Обидві перевірки звіряють фактичну major-версію контейнера.
+
+Wrapper створює приватний writable `HOME` до першого `puppet --version`, тому
+числовий non-root UID не намагається ініціалізувати `/.puppetlabs`.
+HOME та конфігурація installer видаляються при завершенні, зокрема при
+невідповідній версії; shell-регресія охоплює обидві major-версії без Docker.
+
 Тест підіймає тимчасовий авторизований Forge та upstream JSON fixture і запускає
 незмінений installer у Docker:
 
 ```bash
-make test-openvox OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
+make test-openvox
+make test-openvox8
+make test-openvox9
 ```
 
 Fixture містить валідні синтетичні архіви Common 1.0.0, apt 11.4.0 та stdlib
-10.1.0 із залежностями. Upstream-модулі початково відсутні в SQL, а їхні архіви —
+10.1.0 із залежностями та requirement `openvox`, що допускає обидві major-версії.
+Це синтетичні fixtures, а не твердження про підтримку дев'ятки справжніми
+версіями цих модулів. Upstream-модулі початково відсутні в SQL, а їхні архіви —
 в об'єктному сховищі. Fixture відхиляє анонімний V3-доступ і перевіряє індексування
 за першим запитом, завантаження архівів та встановлення з теплого кешу в нові каталоги.
 Контейнери, listener і SQL fixture прибираються після тесту. Це перевірка
 протоколу, а не вмісту справжніх upstream-модулів чи приватного Common.
 Звичайні Go-перевірки пропускають цей тест без
-`PUPPET_FORGE_TEST_OPENVOX_IMAGE`. Docker Desktop має дозволяти доступ до
+`PUPPET_FORGE_TEST_OPENVOX_IMAGE` (8) або `PUPPET_FORGE_TEST_OPENVOX9_IMAGE` (9).
+Кожна major-версія має власний чистий fixture. Docker Desktop має дозволяти доступ до
 `host.docker.internal`; тимчасовий fixture слухає випадковий порт хоста й
 вимагає випадковий токен.
 
@@ -300,6 +389,11 @@ export OPENVOX_READ_TOKEN='<read-token>'
 export OPENVOX_COMMON_MODULE='<owner-common>'
 make openvox-smoke OPENVOX_TEST_IMAGE=ghcr.io/openvoxproject/openvoxagent:8.31.0
 ```
+
+Для дев'ятки спочатку збери тестовий образ, потім використовуй його тег із
+`OPENVOX_EXPECTED_MAJOR=9` у середовищі. Smoke-скрипт типово очікує major 8
+та відхиляє іншу фактичну версію installer. Для справжніх модулів перевіряється
+опублікована metadata, без розширення заявленої сумісності.
 
 `OPENVOX_FORGE_URL` у контейнері типово дорівнює
 `http://host.docker.internal:8080`; можна задати інший доступний origin Forge.

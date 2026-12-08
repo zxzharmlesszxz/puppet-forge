@@ -7,7 +7,7 @@ on:
     inputs:
       go-version:
         type: string
-        default: "1.27.3"
+        default: "1.27.4"
       release-platforms:
         type: string
         default: "linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"
@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 env:
-  TRIVY_VERSION: v0.76.2
+  TRIVY_VERSION: v0.77.0
 
 jobs:
   go-check:
@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ inputs.go-version }}
 
@@ -123,7 +123,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ inputs.go-version }}
 
@@ -131,8 +131,31 @@ jobs:
         run: make test-browser
 
   openvox:
-    name: OpenVox Installer
+    name: OpenVox ${{ matrix.major }} Installer
     runs-on: ubuntu-24.04
+    needs:
+      - go-check
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [8, 9]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ inputs.go-version }}
+
+      - name: Run OpenVox Installer Test
+        run: make test-openvox${{ matrix.major }}
+
+  blacksmith:
+    name: VoxBox Blacksmith Publish and Approval
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs:
       - go-check
 
@@ -141,12 +164,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ inputs.go-version }}
 
-      - name: Run OpenVox Installer Test
-        run: make test-openvox
+      - name: Run VoxBox Blacksmith Publisher Test
+        run: make test-blacksmith
 
   build:
     name: Build Binary
@@ -193,7 +216,7 @@ jobs:
       - go-check
     services:
       postgres:
-        image: postgres:18.6-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
+        image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_DB: forge
           POSTGRES_USER: forge
@@ -239,7 +262,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ inputs.go-version }}
 
@@ -249,7 +272,7 @@ jobs:
             --publish 127.0.0.1:8333:8333 \
             --env AWS_ACCESS_KEY_ID=forge-local \
             --env AWS_SECRET_ACCESS_KEY=forge-local-secret \
-            chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0 \
+            chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d \
             mini -dir=/data -ip.bind=0.0.0.0 \
             -master.volumeSizeLimitMB=128 -master.telemetry=false \
             -s3.autoCreateBucket=false -s3.allowDeleteBucketNotEmpty=false \
@@ -306,7 +329,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ inputs.go-version }}
 
@@ -366,7 +389,7 @@ jobs:
           fetch-tags: true
 
       - name: Set up Helm
-        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
 
       - name: Helm Lint
         run: make helm-lint
