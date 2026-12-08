@@ -88,7 +88,7 @@ func TestAuditOIDCLoginUsesVerifiedCallbackIdentityWithoutCookie(t *testing.T) {
 	st := newHTTPAPITestStore(t)
 	router := &Router{modules: service.NewModuleService(st, nil, "modules", nil)}
 	req := httptest.NewRequest(http.MethodGet, "/auth/callback", nil).WithContext(ctx)
-	session := webauth.Session{Sub: "stable-subject", Name: "Admin User", Email: "admin@example.com"}
+	session := webauth.Session{PreferredUsername: "mort", Sub: "stable-subject", Name: "Admin User", Email: "admin@example.com"}
 	router.auditWithOIDCSession(req, auth.Principal{}, &session, "oidc_login", "success", "none")
 	events, total, err := st.ListAuditEvents(ctx, nil, "", 10, 0)
 	if err != nil {
@@ -98,11 +98,50 @@ func TestAuditOIDCLoginUsesVerifiedCallbackIdentityWithoutCookie(t *testing.T) {
 		t.Fatalf("audit count=%d, events=%d, want one", total, len(events))
 	}
 	event := events[0]
-	if event.Actor != "Admin User <admin@example.com>" || event.AuthMethod != "oidc" || event.Attributes["oidc_subject"] != "stable-subject" {
+	if event.Actor != "mort" || event.AuthMethod != "oidc" || event.Attributes["oidc_subject"] != "stable-subject" {
 		t.Fatalf("audit misses verified identity: %#v", event)
 	}
 	if event.Action != "oidc_login" || event.Result != "success" || event.RequestID != "oidc-login-request" {
 		t.Fatalf("unexpected login audit: %#v", event)
+	}
+	for key, want := range map[string]string{
+		"oidc_preferred_username": "mort", "oidc_name": "Admin User",
+		"oidc_email": "admin@example.com", "oidc_email_verified": "false",
+	} {
+		if event.Attributes[key] != want {
+			t.Errorf("audit attribute %s=%q want=%q", key, event.Attributes[key], want)
+		}
+	}
+}
+
+func TestOIDCAuditIdentityDetailsAreEscaped(t *testing.T) {
+	t.Parallel()
+	router := &Router{}
+	req := httptest.NewRequest(http.MethodGet, "/manage", nil)
+	session := webauth.Session{PreferredUsername: "<script>username</script>", Name: "<script>name</script>", Email: "<script>email</script>", EmailVerified: true, Sub: "stable-subject"}
+	event := router.newAuditEvent(req, auth.Principal{}, &session, "change_team_access", "success", "none")
+	rows := manageAuditRows([]store.AuditEvent{event})
+	for _, title := range []string{"Audit log", "Team audit log"} {
+		rec := httptest.NewRecorder()
+		executeHTMLTemplate(rec, manageAuditTemplate, manageAuditData{Title: title, Events: rows})
+		body := rec.Body.String()
+		for _, want := range []string{"&lt;script&gt;username&lt;/script&gt;", "&lt;script&gt;name&lt;/script&gt;", "&lt;script&gt;email&lt;/script&gt;", "stable-subject", "OIDC email verified", "<dd>true</dd>"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s lacks %q", title, want)
+			}
+		}
+		if strings.Contains(body, "<script>") {
+			t.Fatal("OIDC identity rendered as executable HTML")
+		}
+	}
+	tokenEvent := router.newAuditEvent(req, auth.Principal{TokenID: "token-id", TokenName: "CI"}, &session, "publish_module", "success", "none")
+	if tokenEvent.Actor != "token:CI" || tokenEvent.AuthMethod != "token" || tokenEvent.Attributes["oidc_subject"] != "" {
+		t.Fatalf("OIDC username overrode token identity: %#v", tokenEvent)
+	}
+	session.PreferredUsername = "anonymous"
+	event = router.newAuditEvent(req, auth.Principal{Team: "teamname"}, &session, "change_team_access", "success", "none")
+	if event.Actor != "anonymous" || event.AuthMethod != "oidc" || event.Attributes["oidc_subject"] != session.Sub {
+		t.Fatalf("literal username was mistaken for missing identity: %#v", event)
 	}
 }
 

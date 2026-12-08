@@ -24,7 +24,7 @@ It provides:
 Implemented:
 
 - `POST /api/v1/modules` uploads a new module version;
-- `POST /v3/releases` accepts the Puppet Forge V3 JSON/base64 upload used by PDK 3.4 and later;
+- `POST /v3/releases` accepts the Puppet Forge V3 JSON/base64 upload used by PDK 3.4 and later, and the multipart `file` upload used by puppet-blacksmith (`rake module:push`);
 - `GET /v3/modules` and `GET /v3/releases` expose the combined local and indexed-upstream catalog with Forge-compatible filtering and pagination;
 - `GET /api/v1/manage/publish-spaces` lists spaces available to the authenticated principal with publishing rights;
 - `GET /api/v1/modules?limit=20&offset=0` lists modules and returns `items`, `limit`, `offset`, and `total`;
@@ -64,7 +64,7 @@ Not implemented:
 
 Publishing flow:
 
-1. CI uploads a `.tar.gz` module artifact through multipart `POST /api/v1/modules` with an optional `space`, or through PDK's JSON/base64 `POST /v3/releases`.
+1. CI uploads a `.tar.gz` module artifact through multipart `POST /api/v1/modules` with an optional `space`, or through `POST /v3/releases` (PDK's JSON/base64 or puppet-blacksmith's multipart `file`).
 2. The service authenticates the principal and reads identity and metadata from the archive.
 3. The service verifies that the principal may publish to the metadata owner. An explicit `space` must match that owner.
 4. MD5, SHA-256, and size are calculated once. The archive is created without overwrite at `modules/<owner>/<name>/<version>/<sha256>.tar.gz`.

@@ -377,6 +377,20 @@ main { max-width: 1440px; margin: 0 auto; padding: 32px 20px 56px; }
 .module-state { display: inline-block; flex: 0 0 10px; width: 10px; height: 10px; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 50%; }
 .module-state.state-available { background: #27834c; }
 .module-state.state-pending { background: #d18b13; }
+.pending-release-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid #d18b13;
+  border-radius: 4px;
+  background: #fff3cc;
+  color: #70500c;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .module-state.state-deprecated { background: #6f5aa8; }
 .module-state.state-blocked { background: #bd3d34; }
 .module-state.state-deleted { background: #75808a; }

@@ -38,6 +38,30 @@ The binary prints its build version and exits with:
 puppet-forge --version
 ```
 
+The runtime container uses `scratch`: a static Go binary, a CA certificate bundle,
+and writable `/tmp`, running as UID/GID `10001:10001`. It has no shell, package
+manager, `wget`, or `id`. The image copies `/tmp` as a child of a prepared rootfs
+tree, preserving owner `0:0` and mode `1777` (including the sticky bit), rather
+than relying on destination permissions when copying an empty directory.
+With a read-only root filesystem, mount writable `/tmp`
+(the Helm chart already provides an `emptyDir`). For private certificate
+authorities, mount a PEM bundle and set `SSL_CERT_FILE`, or mount a certificate
+directory and set `SSL_CERT_DIR`; never disable TLS verification.
+
+Compose uses the built-in probe instead of an external HTTP client:
+
+```bash
+puppet-forge healthcheck
+puppet-forge healthcheck --url http://127.0.0.1:8080/readyz --timeout 2s
+```
+
+The default endpoint is `http://127.0.0.1:8080/healthz`, with a two-second timeout.
+Only HTTP 200 succeeds; redirects are not followed. The probe connects directly,
+ignoring proxy environment variables, and verifies HTTPS certificates. It does
+not load application configuration, connect to the database, or initialize metrics.
+Set `--url` explicitly when the HTTP listener uses a different port or address.
+Kubernetes continues to use its existing HTTP liveness/readiness probes.
+
 Flag names are the lowercase kebab-case form of the environment variable name:
 
 ```text
@@ -302,8 +326,11 @@ letter case, including conflicts between existing teams and legacy assignments.
 The error names the conflict; the legacy table and access configuration remain
 unchanged. Resolve the conflicting assignments explicitly and retry. Do not
 blindly lowercase namespaces: module identities retain their original case.
-The current schema version is 11, including catalog completion and durable source
-provenance. Migration removes legacy Deleted states and tombstones, invalidates
+The current schema version is 12, adding `oidc_sessions.preferred_username` with
+an empty default for existing sessions. They keep the old audit-actor fallback
+until the next OIDC login. Historical audit events are not rewritten.
+Schema 11 introduced catalog completion and durable source provenance.
+Its migration removes legacy Deleted states and tombstones, invalidates
 related catalog completion, and preserves explicit Blocked states and audit events.
 Source provenance is backfilled from surviving releases and catalog records;
 it cannot infer the source of data completely erased before this upgrade.
@@ -552,6 +579,11 @@ in the access audit diff.
 - Authorization state is single-use and expires after five minutes. The flow uses nonce binding, PKCE S256, strict issuer/audience/signature/expiry verification, and the `OIDC_SIGNING_ALGORITHMS` allowlist.
 - The browser receives only an opaque OIDC session ID. Identity claims, session-bound CSRF secret, expiry, last-seen time, and revocation state are stored in SQL; logout revokes the shared session record.
 - `OIDC_SCOPES` defaults to `openid profile email`; add `groups` when the provider only includes group claims for that scope.
+- To show usernames in audit, configure the provider (for example, Authentik's
+  profile scope mapping) to include `preferred_username` in the ID token. Forge
+  reads it only after ID-token verification, not from request headers or UserInfo.
+  Missing/blank claims retain the name/email/subject fallback. Reauthenticate
+  existing sessions to pick up the claim; usernames never grant permissions.
 - `OIDC_REDIRECT_URL` may be set explicitly, but for Kubernetes/multi-ingress deployments it is usually better to leave it empty so the service derives the callback URL from the current request host/proto and appends `/auth/callback`.
 - `PUBLIC_BASE_URL` is optional and is only a fallback. The request `Host` is used by default, so multiple ingress hostnames work without a canonical URL.
 - Forwarded host/proto are ignored unless `TRUST_FORWARDED_HEADERS=true` and the direct peer matches `TRUSTED_PROXY_CIDRS`. Configure both behind an ingress when HTTPS termination requires the protocol to be forwarded. Use `ALLOWED_PUBLIC_HOSTS` for a fixed host set; leave it empty only when ingress routing and the identity-provider redirect policy restrict a controlled dynamic DNS zone.
@@ -691,7 +723,7 @@ When upgrading a database that still has the legacy plaintext `access_tokens.tok
 
 ## Module Publishing
 
-The service accepts Puppet module `.tar.gz` archives through `POST /api/v1/modules` as `multipart/form-data`, `POST /v3/releases` as JSON/base64, and the administrator's emergency upload form in Manage. All three paths apply the same local publication validation, including replacement uploads.
+The service accepts Puppet module `.tar.gz` archives through `POST /api/v1/modules` as `multipart/form-data`, `POST /v3/releases` as JSON/base64 or `multipart/form-data`, and the administrator's emergency upload form in Manage. All three paths apply the same local publication validation, including replacement uploads.
 
 Minimum module requirements:
 
@@ -771,6 +803,27 @@ pdk release publish \
   --forge-token "${PUBLISH_TOKEN}" \
   --forge-upload-url "${FORGE_URL}"
 ```
+
+puppet-blacksmith (`rake module:push`, used by Vox Pupuli tooling and VoxBox) posts the
+same endpoint as `multipart/form-data` with a single `file` field. The service accepts
+that form too; the namespace still comes from `metadata.json`. V3 multipart requires
+exactly one file and no additional form fields. Even an empty `space` field or a
+`space` query parameter is rejected (use `POST /api/v1/modules` for an explicit space):
+
+```bash
+BLACKSMITH_FORGE_URL="${FORGE_URL}" BLACKSMITH_FORGE_TOKEN="${PUBLISH_TOKEN}" \
+  bundle exec rake module:build module:push
+```
+
+The real Blacksmith build in VoxBox, Pending approval, and authenticated download path is
+covered by a required [client compatibility gate](DEVELOPMENT.md#blacksmith-publication-and-approval-test)
+in CI and release-preflight (`make test-blacksmith`).
+
+Both V3 encodings use the same publish-token authorization, `PUBLISH_ALLOWED_CIDRS`,
+`MODULE_UPLOAD_MAX_BYTES`, README validation, audit, and publication metrics. New
+releases remain Pending until an administrator approves them. Retrying identical
+archive bytes is idempotent and preserves approval; different content under the
+same version returns `409 Conflict`, not an implicit replacement.
 
 List the spaces available to a token with the `publish` role:
 
@@ -867,7 +920,7 @@ remain in force. If a missing release's JSON returns 404, the existing restore
 path may read validated `metadata.json` from that one cached archive; collection
 repair does not use this fallback.
 
-See [installer tests](DEVELOPMENT.md#openvox-8-installer-tests). Investigate
+See [installer tests](DEVELOPMENT.md#openvox-8-and-9-installer-tests). Investigate
 periodic `503` separately by correlating request IDs with server logs; metadata,
 authorization, SQL, and upstream timeouts are not interchangeable diagnoses.
 

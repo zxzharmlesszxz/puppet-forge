@@ -20,7 +20,7 @@ import (
 	"github.com/zxzharmlesszxz/puppet-forge/internal/domain"
 )
 
-const currentSchemaVersion = 11
+const currentSchemaVersion = 12
 
 type sqliteQueryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -150,6 +150,7 @@ create index if not exists idx_oidc_states_expires_at on oidc_states (expires_at
 
 create table if not exists oidc_sessions (
     session_hash text primary key,
+    preferred_username text not null default '',
     subject text not null,
     email text not null,
     name text not null,
@@ -421,6 +422,15 @@ func migrateSQLiteSchema(db *sql.DB, tokenHasher *auth.TokenHasher) error {
 	if !verifiedColumn {
 		if _, err := tx.Exec(`alter table oidc_sessions add column email_verified integer not null default 0`); err != nil {
 			return fmt.Errorf("migrate OIDC email verification: %w", err)
+		}
+	}
+	usernameColumn, err := sqliteTableHasColumn(tx, "oidc_sessions", "preferred_username")
+	if err != nil {
+		return err
+	}
+	if !usernameColumn {
+		if _, err := tx.Exec(`alter table oidc_sessions add column preferred_username text not null default ''`); err != nil {
+			return fmt.Errorf("migrate OIDC preferred username: %w", err)
 		}
 	}
 	orderColumn, err := sqliteTableHasColumn(tx, "releases", "version_order")
@@ -955,10 +965,10 @@ func (s *SQLiteStore) CreateOIDCSession(ctx context.Context, session OIDCSession
 		return fmt.Errorf("encode oidc session groups: %w", err)
 	}
 	if _, err := s.db.ExecContext(ctx, `
-		insert into oidc_sessions (session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified)
-		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		insert into oidc_sessions (session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified, preferred_username)
+		values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, session.SessionHash, session.Subject, session.Email, session.Name, string(groupsJSON), session.CSRFSecret,
-		sqliteTime(session.CreatedAt), sqliteTime(session.ExpiresAt), sqliteTime(session.LastSeenAt), nullableSQLiteTime(session.RevokedAt), session.EmailVerified); err != nil {
+		sqliteTime(session.CreatedAt), sqliteTime(session.ExpiresAt), sqliteTime(session.LastSeenAt), nullableSQLiteTime(session.RevokedAt), session.EmailVerified, session.PreferredUsername); err != nil {
 		return fmt.Errorf("create oidc session: %w", err)
 	}
 	return nil
@@ -970,12 +980,12 @@ func (s *SQLiteStore) GetOIDCSession(ctx context.Context, sessionHash string, no
 	var createdAt, expiresAt, lastSeenAt, revokedAt sqliteTimestamp
 	err := s.db.QueryRowContext(ctx, `
 		select session_hash, subject, email, name, groups_json, csrf_secret,
-		       created_at, expires_at, last_seen_at, revoked_at, email_verified
+		       created_at, expires_at, last_seen_at, revoked_at, email_verified, preferred_username
 		from oidc_sessions
 		where session_hash = ? and revoked_at is null and expires_at > ?
 	`, sessionHash, sqliteTime(now.UTC())).Scan(
 		&session.SessionHash, &session.Subject, &session.Email, &session.Name, &groupsJSON, &session.CSRFSecret,
-		&createdAt, &expiresAt, &lastSeenAt, &revokedAt, &session.EmailVerified,
+		&createdAt, &expiresAt, &lastSeenAt, &revokedAt, &session.EmailVerified, &session.PreferredUsername,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OIDCSession{}, ErrNotFound
@@ -2000,13 +2010,16 @@ func (s *SQLiteStore) CountReleasesForModules(ctx context.Context, modules []dom
 		selected.WriteString("select ? as owner, ? as name")
 		args = append(args, module.Owner, module.Name)
 	}
+	args = append(args, IsReadableCatalog(ctx))
 	// #nosec G202 -- selected contains only fixed SELECT clauses and placeholders; identities remain bound parameters.
 	rows, err := s.db.QueryContext(ctx, `
 		with selected(owner, name) as (`+selected.String()+`)
-		select selected.owner, selected.name, count(r.id)
+		select selected.owner, selected.name, count(r.id),
+		       sum(case when not ? and s.state = 'pending' then 1 else 0 end)
 		from selected
 		left join modules m on m.owner = selected.owner and m.name = selected.name
 		left join releases r on r.module_id = m.id
+		left join resource_states s on s.owner = m.owner and s.name = m.name and s.version = r.version
 		group by selected.owner, selected.name
 		order by selected.owner, selected.name
 	`, args...)
@@ -2017,7 +2030,7 @@ func (s *SQLiteStore) CountReleasesForModules(ctx context.Context, modules []dom
 	var counts []ModuleReleaseCount
 	for rows.Next() {
 		var count ModuleReleaseCount
-		if err := rows.Scan(&count.Owner, &count.Name, &count.Count); err != nil {
+		if err := rows.Scan(&count.Owner, &count.Name, &count.Count, &count.Pending); err != nil {
 			return nil, fmt.Errorf("scan module release count: %w", err)
 		}
 		counts = append(counts, count)

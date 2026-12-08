@@ -118,11 +118,14 @@ func (r *Router) newAuditEvent(req *http.Request, principal auth.Principal, sess
 		}
 		if session != nil {
 			authMethod = "oidc"
-			actor = auditOIDCActor(session.Name, session.Email, session.Sub)
-			identityAttrs = append(identityAttrs, "oidc_subject", session.Sub)
+			actor = auditOIDCActor(session.PreferredUsername, session.Name, session.Email, session.Sub)
+			identityAttrs = append(identityAttrs,
+				"oidc_subject", session.Sub, "oidc_preferred_username", session.PreferredUsername,
+				"oidc_name", session.Name, "oidc_email", session.Email, "oidc_email_verified", session.EmailVerified,
+			)
 		}
 	}
-	if actor == "anonymous" && principal.Team != "" {
+	if authMethod == "anonymous" && principal.Team != "" {
 		authMethod = "token"
 		actor = "team:" + principal.Team
 	}
@@ -139,7 +142,10 @@ func (r *Router) newAuditEvent(req *http.Request, principal auth.Principal, sess
 	}
 }
 
-func auditOIDCActor(name, email, subject string) string {
+func auditOIDCActor(preferredUsername, name, email, subject string) string {
+	if username := strings.TrimSpace(preferredUsername); username != "" {
+		return username
+	}
 	name = strings.TrimSpace(name)
 	email = strings.TrimSpace(email)
 	if name != "" && email != "" {

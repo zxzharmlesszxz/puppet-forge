@@ -335,6 +335,7 @@ func (s *PostgresStore) ensureOperationalTables(ctx context.Context) (returnErr 
 
 		create table if not exists oidc_sessions (
 			session_hash text primary key,
+			preferred_username text not null default '',
 			subject text not null,
 			email text not null,
 			name text not null,
@@ -407,6 +408,7 @@ func (s *PostgresStore) ensureOperationalTables(ctx context.Context) (returnErr 
 		alter table releases add column if not exists md5 text not null default '';
 		alter table modules add column if not exists upstream_refreshed_at timestamptz;
 		alter table oidc_sessions add column if not exists email_verified boolean not null default false;
+		alter table oidc_sessions add column if not exists preferred_username text not null default '';
 		alter table releases add column if not exists version_order text collate "C" not null default '';
 	`
 
@@ -961,10 +963,10 @@ func (s *PostgresStore) CreateOIDCSession(ctx context.Context, session OIDCSessi
 		return fmt.Errorf("encode oidc session groups: %w", err)
 	}
 	if _, err := s.pool.Exec(ctx, `
-		insert into oidc_sessions (session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		insert into oidc_sessions (session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified, preferred_username)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 	`, session.SessionHash, session.Subject, session.Email, session.Name, groupsJSON, session.CSRFSecret,
-		session.CreatedAt.UTC(), session.ExpiresAt.UTC(), session.LastSeenAt.UTC(), session.RevokedAt, session.EmailVerified); err != nil {
+		session.CreatedAt.UTC(), session.ExpiresAt.UTC(), session.LastSeenAt.UTC(), session.RevokedAt, session.EmailVerified, session.PreferredUsername); err != nil {
 		return fmt.Errorf("create oidc session: %w", err)
 	}
 	return nil
@@ -975,12 +977,12 @@ func (s *PostgresStore) GetOIDCSession(ctx context.Context, sessionHash string, 
 	var groupsJSON []byte
 	var revokedAt sql.NullTime
 	err := s.pool.QueryRow(ctx, `
-		select session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified
+		select session_hash, subject, email, name, groups_json, csrf_secret, created_at, expires_at, last_seen_at, revoked_at, email_verified, preferred_username
 		from oidc_sessions
 		where session_hash = $1 and revoked_at is null and expires_at > $2
 	`, sessionHash, now.UTC()).Scan(
 		&session.SessionHash, &session.Subject, &session.Email, &session.Name, &groupsJSON, &session.CSRFSecret,
-		&session.CreatedAt, &session.ExpiresAt, &session.LastSeenAt, &revokedAt, &session.EmailVerified,
+		&session.CreatedAt, &session.ExpiresAt, &session.LastSeenAt, &revokedAt, &session.EmailVerified, &session.PreferredUsername,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return OIDCSession{}, ErrNotFound
@@ -1959,14 +1961,16 @@ func (s *PostgresStore) CountReleasesForModules(ctx context.Context, modules []d
 		names[i] = module.Name
 	}
 	const query = `
-		select selected.owner, selected.name, count(r.id)
+		select selected.owner, selected.name, count(r.id),
+		       sum(case when not $3 and s.state = 'pending' then 1 else 0 end)
 		from unnest($1::text[], $2::text[]) as selected(owner, name)
 		left join modules m on m.owner = selected.owner and m.name = selected.name
 		left join releases r on r.module_id = m.id
+		left join resource_states s on s.owner = m.owner and s.name = m.name and s.version = r.version
 		group by selected.owner, selected.name
 		order by selected.owner, selected.name
 	`
-	rows, err := s.pool.Query(ctx, query, owners, names)
+	rows, err := s.pool.Query(ctx, query, owners, names, IsReadableCatalog(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("count releases for modules: %w", err)
 	}
@@ -1974,7 +1978,7 @@ func (s *PostgresStore) CountReleasesForModules(ctx context.Context, modules []d
 	var counts []ModuleReleaseCount
 	for rows.Next() {
 		var count ModuleReleaseCount
-		if err := rows.Scan(&count.Owner, &count.Name, &count.Count); err != nil {
+		if err := rows.Scan(&count.Owner, &count.Name, &count.Count, &count.Pending); err != nil {
 			return nil, fmt.Errorf("scan module release count: %w", err)
 		}
 		counts = append(counts, count)
